@@ -1,11 +1,12 @@
-const CACHE_NAME = 'steel-bundle-studio-v6';
+const CACHE_NAME = 'steel-bundle-studio-v7';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './splash.png'
 ];
 
 self.addEventListener('install', event => {
