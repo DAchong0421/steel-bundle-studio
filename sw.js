@@ -1,4 +1,4 @@
-const CACHE_NAME = 'steel-bundle-studio-v4';
+const CACHE_NAME = 'steel-bundle-studio-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -27,20 +27,31 @@ self.addEventListener('activate', event => {
   );
 });
 
+// Cache-First with silent background refresh (Stale-While-Revalidate)
+// Guarantees instant startup with zero network blocking on slow GitHub Pages / weak workshop signal
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  const networkUpdate = fetch(event.request)
+    .then(response => {
+      if (response && response.status === 200 && response.type === 'basic') {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  event.waitUntil(networkUpdate);
+
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        }
-        return response;
-      })
-      .catch(() =>
-        caches.match(event.request, { ignoreSearch: true })
-          .then(cached => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
-      )
+    caches.match(event.request, { ignoreSearch: true }).then(cached => {
+      if (cached) return cached;
+      return networkUpdate.then(res =>
+        res || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())
+      );
+    })
   );
 });
