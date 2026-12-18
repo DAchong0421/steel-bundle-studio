@@ -1,10 +1,7 @@
-const CACHE_NAME = 'steel-bundle-studio-v5';
+const CACHE_NAME = 'steel-bundle-studio-v6';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './calc.js',
-  './app.js',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './icon-192.png',
@@ -27,31 +24,60 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Cache-First with silent background refresh (Stale-While-Revalidate)
-// Guarantees instant startup with zero network blocking on slow GitHub Pages / weak workshop signal
+function fetchWithTimeout(request, ms) {
+  if (typeof AbortController === 'undefined') return fetch(request);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(request, { signal: ctrl.signal })
+    .finally(() => clearTimeout(timer));
+}
+
+// Instant Cache-First: zero network blocking, zero black screen on launch.
+// Only HTML navigations trigger a short-timeout background refresh; static assets serve purely from cache.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const networkUpdate = fetch(event.request)
-    .then(response => {
-      if (response && response.status === 200 && response.type === 'basic') {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-      }
-      return response;
-    })
-    .catch(() => null);
+  const isNav = event.request.mode === 'navigate';
 
-  event.waitUntil(networkUpdate);
+  if (isNav) {
+    const bgRefresh = fetchWithTimeout(event.request, 4000)
+      .then(response => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const c1 = response.clone();
+          const c2 = response.clone();
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put('./', c1);
+            cache.put('./index.html', c2);
+          });
+        }
+        return response;
+      })
+      .catch(() => null);
+
+    event.waitUntil(bgRefresh);
+
+    event.respondWith(
+      caches.match(event.request, { ignoreSearch: true })
+        .then(cached => cached || caches.match('./index.html'))
+        .then(cached => cached || bgRefresh.then(res => res || Response.error()))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then(cached => {
       if (cached) return cached;
-      return networkUpdate.then(res =>
-        res || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())
-      );
+      return fetchWithTimeout(event.request, 4000)
+        .then(response => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => Response.error());
     })
   );
 });

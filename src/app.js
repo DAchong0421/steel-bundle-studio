@@ -1205,9 +1205,10 @@
     computeAndRender();
 
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(() => {});
+      }
     }
   }
 

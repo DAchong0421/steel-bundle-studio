@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN" style="background:#ECEEF0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1A2B3C">
+  <meta name="apple-mobile-web-app-title" content="包数负差计算">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <title>新棒材包数与负差工作台</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="4" width="18" height="3.5" rx="0.8" fill="#E56A28"/>
+            <rect x="3" y="10" width="13" height="3.5" rx="0.8" fill="#ECF0F4"/>
+            <rect x="3" y="16" width="10" height="3.5" rx="0.8" fill="#9BB0C2"/>
+            <rect x="16" y="14" width="5" height="5.5" rx="0.8" fill="#2EC28A"/>
+          </svg>
+        </span>
+        <h1>新棒材包数与负差工作台</h1>
+      </div>
+      <div class="masthead-tools">
+        <button type="button" class="tool-btn" id="open-ref-btn">系数表</button>
+        <button type="button" class="tool-btn" id="open-ledger-btn">
+          历史 <span class="count-pill" id="ledger-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="spec-deck" aria-label="全局规格与系数控制台">
+    <div class="shell spec-deck-inner">
+      <div class="spec-matrix" id="spec-matrix" role="group" aria-label="螺纹钢规格"></div>
+      <div class="spec-stats" id="spec-stats" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <nav class="mode-rail-wrap" aria-label="计算模式">
+    <div class="shell mode-rail" role="tablist">
+      <button type="button" class="mode-tab" role="tab" data-mode="bundles" aria-selected="true" aria-controls="panel-bundles">重量算包数</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="negdiff" aria-selected="false" aria-controls="panel-negdiff">包数算负差（吨）</button>
+    </div>
+  </nav>
+
+  <div class="mobile-live-strip" id="mobile-live-strip" aria-live="polite">
+    <div class="mls-left">
+      <span class="mls-label" id="mls-label">预计包数</span>
+      <span class="mls-val" id="mls-val">--</span>
+      <span class="mls-badge idle" id="mls-badge">待输入</span>
+    </div>
+    <button type="button" class="mls-jump" id="mls-jump">看明细</button>
+  </div>
+
+  <main class="shell workbench">
+    <div class="worksheet">
+      <!-- MODE 1: 重量算包数 -->
+      <section id="panel-bundles" role="tabpanel">
+        <div class="worksheet">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>输入重量与定尺</h2>
+              <div class="unit-switch" role="group" aria-label="重量单位">
+                <button type="button" data-wunit="kg" aria-pressed="true">千克 kg</button>
+                <button type="button" data-wunit="ton" aria-pressed="false">吨 t</button>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <div class="field span">
+                <label class="field-label" for="bw-seq">
+                  <span>序号</span>
+                  <span class="field-note">计入汇总后自动 +1，同序号自动合并小计</span>
+                </label>
+                <div class="seq-row">
+                  <div class="input-box">
+                    <input id="bw-seq" type="text" placeholder="如 66、67 或炉批号" autocomplete="off">
+                  </div>
+                  <button type="button" class="seq-step-btn" id="bw-seq-inc" aria-label="序号加1">+1</button>
+                </div>
+              </div>
+
+              <div class="field span">
+                <label class="field-label" for="bw-weight">
+                  <span id="bw-weight-label">输入重量（千克）</span>
+                  <span class="field-note" id="bw-weight-sub"></span>
+                </label>
+                <div class="input-box hero-input">
+                  <input id="bw-weight" inputmode="decimal" placeholder="如 100000" autocomplete="off">
+                  <span class="unit" id="bw-weight-unit">kg</span>
+                </div>
+              </div>
+
+              <div class="field span">
+                <div class="chip-row" id="bw-quick-chips"></div>
+              </div>
+
+              <div class="field span">
+                <span class="field-label">定尺长度（自动匹配标准整包重）</span>
+                <div class="len-switch" role="group" aria-label="定尺长度">
+                  <button type="button" data-bwlen="nine" aria-pressed="false">
+                    <strong>9 米定尺</strong>
+                    <span id="bw-len-nine-sub">2,597 kg/包</span>
+                  </button>
+                  <button type="button" data-bwlen="twelve" aria-pressed="true">
+                    <strong>12 米定尺</strong>
+                    <span id="bw-len-twelve-sub">2,344 kg/包</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="field span">
+                <button type="button" class="btn-add-seq" id="bw-add-seq-btn" disabled>
+                  ＋ 计入序号汇总（输入重量后可用）
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 序号包数汇总面板 -->
+          <div class="panel seq-summary-panel" id="seq-summary-panel">
+            <div class="panel-head">
+              <h2>序号包数汇总</h2>
+              <span class="seq-total-pill" id="seq-total-pill">0 个序号 · 共 0 包</span>
+            </div>
+            <div id="seq-summary-body"></div>
+          </div>
+
+          <details class="panel" id="bw-override-details">
+            <summary>
+              <span>整包重量与系数微调</span>
+              <span class="sum-right" id="bw-override-summary">标准参数</span>
+            </summary>
+            <div class="detail-inner">
+              <div class="field-grid">
+                <div class="field">
+                  <div class="field-label">
+                    <label for="bw-bundle-kg">单包整包重量</label>
+                    <button type="button" class="field-reset" id="bw-bundle-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="bw-bundle-kg" inputmode="decimal" autocomplete="off">
+                    <span class="unit">kg</span>
+                  </div>
+                  <span class="field-note" id="bw-bundle-note"></span>
+                </div>
+
+                <div class="field">
+                  <div class="field-label">
+                    <label for="bw-factor">算包数系数</label>
+                    <button type="button" class="field-reset" id="bw-factor-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="bw-factor" inputmode="decimal" autocomplete="off">
+                    <span class="unit">倍</span>
+                  </div>
+                  <span class="field-note" id="bw-factor-note"></span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- MODE 2: 包数算负差（吨） -->
+      <section id="panel-negdiff" role="tabpanel" hidden>
+        <div class="worksheet">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>输入包数（结果自动折算为吨）</h2>
+              <span class="panel-sub" id="nd-spec-hint"></span>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="nd-nine">9 米包数</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn minus" data-step="nd-nine" data-delta="-1" aria-label="9米减1包">−</button>
+                  <div class="input-box">
+                    <input id="nd-nine" inputmode="decimal" placeholder="0" autocomplete="off">
+                    <span class="unit">包</span>
+                  </div>
+                  <button type="button" class="step-btn plus" data-step="nd-nine" data-delta="1" aria-label="9米加1包">+</button>
+                </div>
+                <span class="field-note" id="nd-nine-note"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="nd-twelve">12 米包数</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn minus" data-step="nd-twelve" data-delta="-1" aria-label="12米减1包">−</button>
+                  <div class="input-box">
+                    <input id="nd-twelve" inputmode="decimal" placeholder="0" autocomplete="off">
+                    <span class="unit">包</span>
+                  </div>
+                  <button type="button" class="step-btn plus" data-step="nd-twelve" data-delta="1" aria-label="12米加1包">+</button>
+                </div>
+                <span class="field-note" id="nd-twelve-note"></span>
+              </div>
+
+              <div class="field span">
+                <div class="chip-row">
+                  <span class="chip-title">12米快填：</span>
+                  <button type="button" class="chip" data-nd-quick="twelve:10">10包</button>
+                  <button type="button" class="chip" data-nd-quick="twelve:20">20包</button>
+                  <button type="button" class="chip" data-nd-quick="twelve:30">30包</button>
+                  <button type="button" class="chip" data-nd-quick="twelve:50">50包</button>
+                  <span class="chip-title" style="margin-left:2px;">9米：</span>
+                  <button type="button" class="chip" data-nd-quick="nine:10">10包</button>
+                  <button type="button" class="chip" data-nd-quick="nine:30">30包</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <details class="panel" id="nd-override-details">
+            <summary>
+              <span>负差系数与包重微调</span>
+              <span class="sum-right" id="nd-override-summary">标准参数</span>
+            </summary>
+            <div class="detail-inner">
+              <div class="field-grid">
+                <div class="field span">
+                  <div class="field-label">
+                    <label for="nd-factor">负差系数</label>
+                    <button type="button" class="field-reset" id="nd-factor-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="nd-factor" inputmode="decimal" autocomplete="off">
+                    <span class="unit">倍</span>
+                  </div>
+                  <span class="field-note" id="nd-factor-note"></span>
+                </div>
+
+                <div class="field">
+                  <div class="field-label">
+                    <label for="nd-nine-kg">9米包重</label>
+                    <button type="button" class="field-reset" id="nd-nine-kg-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="nd-nine-kg" inputmode="decimal" autocomplete="off">
+                    <span class="unit">kg</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <div class="field-label">
+                    <label for="nd-twelve-kg">12米包重</label>
+                    <button type="button" class="field-reset" id="nd-twelve-kg-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="nd-twelve-kg" inputmode="decimal" autocomplete="off">
+                    <span class="unit">kg</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="panel" id="nd-custom-details">
+            <summary>
+              <span>自定义包重 / 非标包（选填）</span>
+              <span class="sum-right" id="nd-custom-count">0 组</span>
+            </summary>
+            <div class="detail-inner">
+              <p class="field-note" style="margin:0 0 10px;">若现场有非标准单包重，可在此追加，系统将按当前规格负差系数一并折算为吨。</p>
+              <div class="row-list" id="nd-custom-rows"></div>
+              <button type="button" class="btn-add" id="add-nd-custom">＋ 添加自定义包组</button>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <!-- Live Instrument Readout -->
+    <aside class="readout" id="live-readout" aria-live="polite" tabindex="-1"></aside>
+  </main>
+
+  <footer class="shell footer-bar">
+    纯本地离线运行，序号汇总与历史记录保存在本机浏览器。整包重量沿用新棒材标准表（Φ12–Φ32），算包四舍五入直接取整，包数负差默认按吨显示。
+  </footer>
+
+  <!-- Reference Table Drawer -->
+  <div class="drawer-backdrop" id="ref-drawer" hidden>
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="ref-drawer-title">
+      <div class="drawer-head">
+        <h2 id="ref-drawer-title">规格标准包重与系数对照表</h2>
+        <button type="button" class="drawer-close" data-close-drawer="ref-drawer">关闭</button>
+      </div>
+      <div class="drawer-body">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>规格</th>
+                <th>9米包重</th>
+                <th>12米包重</th>
+                <th>算包系数</th>
+                <th>负差系数</th>
+                <th>下差</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="ref-tbody"></tbody>
+          </table>
+        </div>
+        <div class="formula-card">
+          <h3>内置核算公式</h3>
+          <p><strong>1. 重量算包数：</strong>重量 × 系数 ÷ (9m/12m)整包重量 = 包数（四舍五入直接取整）<br>
+            Φ12 乘 <code>1.0299</code> ｜ Φ14–Φ20 乘 <code>1.0199</code> ｜ Φ22–Φ32 乘 <code>1.0099</code></p>
+          <p><strong>2. 包数算负差（吨）：</strong>包数 × 包重（吨）× 负差系数 = 负差重量（吨）<br>
+            Φ12 乘 <code>0.952</code>（-4.8%）｜ Φ14–Φ20 乘 <code>0.962</code>（-3.8%）｜ Φ22–Φ32 乘 <code>0.972</code>（-2.8%）</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Drawer -->
+  <div class="drawer-backdrop" id="ledger-drawer" hidden>
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="ledger-drawer-title">
+      <div class="drawer-head">
+        <h2 id="ledger-drawer-title">历史计算记录</h2>
+        <button type="button" class="drawer-close" data-close-drawer="ledger-drawer">关闭</button>
+      </div>
+      <div class="drawer-body">
+        <div class="ledger-toolbar">
+          <span class="panel-sub">保存在本机浏览器，最多保留最近 100 条。</span>
+          <button type="button" class="btn-outline danger" id="clear-ledger-btn" hidden>清空全部</button>
+        </div>
+        <div class="ledger-list" id="ledger-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./calc.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
