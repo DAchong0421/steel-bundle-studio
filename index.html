@@ -962,8 +962,8 @@ details.fold[open] > summary::after { content: "−"; }
 .sheet-body { padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; flex: 1; }
 
 .tbl-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
-.ref-tbl { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ref-tbl th, .ref-tbl td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.ref-tbl { width: 100%; border-collapse: collapse; font-size: .77rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-tbl th, .ref-tbl td { padding: 8px 5px; border-bottom: 1px solid var(--line); text-align: right; }
 .ref-tbl th:first-child, .ref-tbl td:first-child { text-align: left; }
 .ref-tbl th { background: var(--subtle); color: var(--muted); font-weight: 700; position: sticky; top: 0; }
 .ref-tbl tr.hl { background: var(--ember-soft); font-weight: 700; }
@@ -1407,11 +1407,11 @@ details.fold[open] > summary::after { content: "−"; }
             <thead>
               <tr>
                 <th>规格</th>
-                <th>9米包重</th>
-                <th>12米包重</th>
-                <th>算包系数</th>
-                <th>实重系数</th>
-                <th>选用</th>
+                <th>9米(吨)</th>
+                <th>12米(吨)</th>
+                <th>算包</th>
+                <th>实重</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody id="ref-tbody"></tbody>
@@ -2892,10 +2892,10 @@ details.fold[open] > summary::after { content: "−"; }
       const tr = el('tr', undefined, r.spec === state.spec ? 'hl' : '');
       tr.append(
         el('td', `Φ${r.spec}`),
-        el('td', `${r.nineTon}吨`),
-        el('td', `${r.twelveTon}吨`),
+        el('td', r.nineTon),
+        el('td', r.twelveTon),
         el('td', r.bundleFactorStr),
-        el('td', `${r.actualFactorStr}`),
+        el('td', r.actualFactorStr),
       );
       const td = el('td');
       const b = el('button', r.spec === state.spec ? '当前' : '选', 'pick-btn');
@@ -3058,6 +3058,14 @@ details.fold[open] > summary::after { content: "−"; }
     recalc();
 
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloaded) {
+          reloaded = true;
+          window.location.reload();
+        }
+      });
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     }

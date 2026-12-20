@@ -945,8 +945,8 @@ details.fold[open] > summary::after { content: "−"; }
 .sheet-body { padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; flex: 1; }
 
 .tbl-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
-.ref-tbl { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ref-tbl th, .ref-tbl td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.ref-tbl { width: 100%; border-collapse: collapse; font-size: .77rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-tbl th, .ref-tbl td { padding: 8px 5px; border-bottom: 1px solid var(--line); text-align: right; }
 .ref-tbl th:first-child, .ref-tbl td:first-child { text-align: left; }
 .ref-tbl th { background: var(--subtle); color: var(--muted); font-weight: 700; position: sticky; top: 0; }
 .ref-tbl tr.hl { background: var(--ember-soft); font-weight: 700; }

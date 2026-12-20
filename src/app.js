@@ -923,10 +923,10 @@
       const tr = el('tr', undefined, r.spec === state.spec ? 'hl' : '');
       tr.append(
         el('td', `Φ${r.spec}`),
-        el('td', `${r.nineTon}吨`),
-        el('td', `${r.twelveTon}吨`),
+        el('td', r.nineTon),
+        el('td', r.twelveTon),
         el('td', r.bundleFactorStr),
-        el('td', `${r.actualFactorStr}`),
+        el('td', r.actualFactorStr),
       );
       const td = el('td');
       const b = el('button', r.spec === state.spec ? '当前' : '选', 'pick-btn');
@@ -1089,6 +1089,14 @@
     recalc();
 
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloaded) {
+          reloaded = true;
+          window.location.reload();
+        }
+      });
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     }
