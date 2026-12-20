@@ -1,14 +1,14 @@
 {
-  "name": "新棒材包数与负差工作台",
-  "short_name": "包数负差",
-  "description": "新棒材车间重量算包数、包数算负差重量及多规格汇总计算工具（纯本地离线可用）",
+  "name": "新棒材包重计算",
+  "short_name": "包重计算",
+  "description": "新棒材重量算包数、包数算理论/实际重量、钢重算包与序号汇总（纯本地离线秒开）",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ECEEF0",
-  "theme_color": "#1A2B3C",
+  "background_color": "#F1F3F5",
+  "theme_color": "#121E2A",
   "icons": [
     {
       "src": "./icon-192.png",
