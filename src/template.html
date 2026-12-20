@@ -49,7 +49,8 @@
   <nav class="mode-rail-wrap" aria-label="计算模式">
     <div class="shell mode-rail" role="tablist">
       <button type="button" class="mode-tab" role="tab" data-mode="bundles" aria-selected="true" aria-controls="panel-bundles">重量算包数</button>
-      <button type="button" class="mode-tab" role="tab" data-mode="negdiff" aria-selected="false" aria-controls="panel-negdiff">包数算负差（吨）</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="negdiff" aria-selected="false" aria-controls="panel-negdiff">包数算负差(吨)</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="steel" aria-selected="false" aria-controls="panel-steel">钢重算包</button>
     </div>
   </nav>
 
@@ -275,6 +276,83 @@
               <p class="field-note" style="margin:0 0 10px;">若现场有非标准单包重，可在此追加，系统将按当前规格负差系数一并折算为吨。</p>
               <div class="row-list" id="nd-custom-rows"></div>
               <button type="button" class="btn-add" id="add-nd-custom">＋ 添加自定义包组</button>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- MODE 3: 钢重与数量算包 -->
+      <section id="panel-steel" role="tabpanel" hidden>
+        <div class="worksheet">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>输入钢重与数量</h2>
+              <div class="unit-switch" role="group" aria-label="单根钢重单位">
+                <button type="button" data-stunit="kg" aria-pressed="true">千克 kg</button>
+                <button type="button" data-stunit="ton" aria-pressed="false">吨 t</button>
+              </div>
+            </div>
+
+            <div class="chip-row" id="st-quick-chips" style="margin-bottom:12px;"></div>
+            <div class="row-list" id="st-rows"></div>
+            <button type="button" class="btn-add" id="add-st-row">＋ 添加一组钢坯</button>
+
+            <div class="field span" style="margin-top:14px;">
+              <span class="field-label">定尺长度（自动匹配标准整包重）</span>
+              <div class="len-switch" role="group" aria-label="钢重算包定尺长度">
+                <button type="button" data-stlen="nine" aria-pressed="false">
+                  <strong>9 米定尺</strong>
+                  <span id="st-len-nine-sub">2,597 kg/包</span>
+                </button>
+                <button type="button" data-stlen="twelve" aria-pressed="true">
+                  <strong>12 米定尺</strong>
+                  <span id="st-len-twelve-sub">2,344 kg/包</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <details class="panel" id="st-override-details">
+            <summary>
+              <span>整包重量与系数微调</span>
+              <span class="sum-right" id="st-override-summary">标准参数</span>
+            </summary>
+            <div class="detail-inner">
+              <div class="field-grid">
+                <div class="field span">
+                  <div class="field-label">
+                    <label for="st-bundle-kg">单包整包重量</label>
+                    <button type="button" class="field-reset" id="st-bundle-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="st-bundle-kg" inputmode="decimal" autocomplete="off">
+                    <span class="unit">kg</span>
+                  </div>
+                  <span class="field-note" id="st-bundle-note"></span>
+                </div>
+
+                <div class="field">
+                  <div class="field-label">
+                    <label for="st-bfactor">算包数系数</label>
+                    <button type="button" class="field-reset" id="st-bfactor-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="st-bfactor" inputmode="decimal" autocomplete="off">
+                    <span class="unit">倍</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <div class="field-label">
+                    <label for="st-nfactor">负差系数</label>
+                    <button type="button" class="field-reset" id="st-nfactor-reset" hidden>恢复标准</button>
+                  </div>
+                  <div class="input-box">
+                    <input id="st-nfactor" inputmode="decimal" autocomplete="off">
+                    <span class="unit">倍</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </details>
         </div>

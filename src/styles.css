@@ -220,7 +220,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 .mode-rail {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .mode-tab {
@@ -987,9 +987,50 @@ details.panel .detail-inner {
   font-size: .82rem;
   color: #E2ECF5;
   font-variant-numeric: tabular-nums;
-  line-height: 1.45;
+  line-height: 1.5;
   word-break: break-all;
 }
+
+.formula-trace-line + .formula-trace-line {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(168, 188, 207, .24);
+}
+
+.readout-metrics-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.readout-metric {
+  padding: 9px 10px;
+  background: var(--navy-2);
+  border: 1px solid var(--navy-line);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.readout-metric span {
+  font-size: .73rem;
+  color: #A8BCCF;
+  white-space: nowrap;
+}
+
+.readout-metric strong {
+  font-size: .96rem;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.readout-metric strong.em-pass { color: #7EE9BE; }
+.readout-metric strong.em-warn { color: #FFB38A; }
 
 /* Precision Scale Gauge */
 .gauge-box {

@@ -113,14 +113,19 @@
   // ---- App State ----
   const state = {
     spec: '12',
-    mode: 'bundles',        // 'bundles' | 'negdiff'
+    mode: 'bundles',        // 'bundles' | 'negdiff' | 'steel'
     bwUnit: 'kg',           // 'kg' | 'ton'
     bwLen: 'twelve',        // 'nine' | 'twelve'
     bwBundleCustom: false,
     bwFactorCustom: false,
     ndFactorCustom: false,
     ndNineKgCustom: false,
-    ndTwelveKgCustom: false
+    ndTwelveKgCustom: false,
+    stUnit: 'kg',           // 'kg' | 'ton'
+    stLen: 'twelve',        // 'nine' | 'twelve'
+    stBundleCustom: false,
+    stBFactorCustom: false,
+    stNFactorCustom: false
   };
 
   let latestSnapshot = null;     // { modeTag, title, resultText, lines, shareText }
@@ -202,6 +207,23 @@
       $('#nd-twelve-kg-reset').hidden = true;
     }
 
+    // Mode 3 (钢重算包) defaults
+    $('#st-len-nine-sub').textContent = `${C.formatGrouped(w.nine)} kg/包`;
+    $('#st-len-twelve-sub').textContent = `${C.formatGrouped(w.twelve)} kg/包`;
+    if (!state.stBundleCustom) {
+      $('#st-bundle-kg').value = String(w[state.stLen]);
+      $('#st-bundle-reset').hidden = true;
+    }
+    $('#st-bundle-note').textContent = `Φ${state.spec} ${state.stLen === 'nine' ? '9米' : '12米'} 标准包重 ${C.formatGrouped(w[state.stLen])} kg`;
+    if (!state.stBFactorCustom) {
+      $('#st-bfactor').value = bf;
+      $('#st-bfactor-reset').hidden = true;
+    }
+    if (!state.stNFactorCustom) {
+      $('#st-nfactor').value = nf;
+      $('#st-nfactor-reset').hidden = true;
+    }
+
     updateOverrideSummaries();
   }
 
@@ -214,6 +236,12 @@
     const ndFac = $('#nd-factor').value.trim() || C.NEG_DIFF_FACTOR_STR[state.spec];
     const ndTag = state.ndFactorCustom || state.ndNineKgCustom || state.ndTwelveKgCustom ? '已微调：' : '标准：';
     $('#nd-override-summary').textContent = `${ndTag}×${ndFac}`;
+
+    const stPkg = $('#st-bundle-kg').value.trim() || String(C.WEIGHTS_KG[state.spec][state.stLen]);
+    const stBf = $('#st-bfactor').value.trim() || C.BUNDLE_FACTOR_STR[state.spec];
+    const stNf = $('#st-nfactor').value.trim() || C.NEG_DIFF_FACTOR_STR[state.spec];
+    const stTag = state.stBundleCustom || state.stBFactorCustom || state.stNFactorCustom ? '已微调：' : '标准：';
+    $('#st-override-summary').textContent = `${stTag}${stPkg} kg / ×${stBf} / ×${stNf}`;
   }
 
   function setSpec(spec) {
@@ -225,6 +253,9 @@
     state.ndFactorCustom = false;
     state.ndNineKgCustom = false;
     state.ndTwelveKgCustom = false;
+    state.stBundleCustom = false;
+    state.stBFactorCustom = false;
+    state.stNFactorCustom = false;
     renderSpecStats();
     syncSpecDefaults();
     renderRefTable();
@@ -929,10 +960,296 @@
     }
   }
 
+  // ---- Mode 3: 钢重与数量算包 Controls & Render ----
+  function renderSteelQuickChips() {
+    const wrap = $('#st-quick-chips');
+    wrap.replaceChildren(el('span', state.stUnit === 'kg' ? '常用单重(kg)：' : '常用单重(吨)：', 'chip-title'));
+    const presets = state.stUnit === 'kg'
+      ? [['2450', '2450'], ['2500', '2500'], ['2535', '2535'], ['2600', '2600']]
+      : [['2.45', '2.45'], ['2.5', '2.5'], ['2.535', '2.535'], ['2.6', '2.6']];
+    for (const [label, val] of presets) {
+      const btn = el('button', label, 'chip');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        const rows = $$('#st-rows .sub-row');
+        let targetRow = rows.find(r => !$('[data-f="unitWeight"]', r).value.trim());
+        if (!targetRow) targetRow = rows[0];
+        if (targetRow) {
+          $('[data-f="unitWeight"]', targetRow).value = val;
+          const qInp = $('[data-f="quantity"]', targetRow);
+          if (!qInp.value.trim()) qInp.focus();
+          computeAndRender();
+        }
+      });
+      wrap.append(btn);
+    }
+  }
+
+  function setSteelUnit(unit) {
+    if (state.stUnit === unit) return;
+    for (const row of $$('#st-rows .sub-row')) {
+      const wInp = $('[data-f="unitWeight"]', row);
+      const raw = wInp.value.trim().replace(/,/g, '');
+      if (/^\d+(?:\.\d+)?$/.test(raw) && Number(raw) > 0) {
+        const num = Number(raw);
+        wInp.value = unit === 'ton'
+          ? trimDecimalZeros((num / 1000).toFixed(4))
+          : trimDecimalZeros((num * 1000).toFixed(2));
+      }
+      wInp.placeholder = unit === 'kg' ? '如 2535' : '如 2.535';
+      $('[data-u="weight"]', row).textContent = unit === 'kg' ? 'kg' : '吨';
+    }
+    state.stUnit = unit;
+    for (const b of $$('[data-stunit]')) b.setAttribute('aria-pressed', String(b.dataset.stunit === unit));
+    renderSteelQuickChips();
+    computeAndRender();
+  }
+
+  function setSteelLen(len) {
+    if (state.stLen === len) return;
+    state.stLen = len;
+    for (const b of $$('[data-stlen]')) b.setAttribute('aria-pressed', String(b.dataset.stlen === len));
+    state.stBundleCustom = false;
+    syncSpecDefaults();
+    computeAndRender();
+  }
+
+  function addSteelRow(focus = false) {
+    const container = $('#st-rows');
+    const row = el('div', undefined, 'sub-row');
+    const head = el('div', undefined, 'sub-row-head');
+    const title = el('strong');
+    const del = el('button', '删除', 'btn-del');
+    del.type = 'button';
+    del.addEventListener('click', () => {
+      row.remove();
+      relabelSteelRows();
+      computeAndRender();
+    });
+    head.append(title, del);
+
+    const grid = el('div', undefined, 'field-grid');
+
+    const fW = el('label', undefined, 'field');
+    fW.append(el('span', '单根钢重', 'field-label'));
+    const boxW = el('span', undefined, 'input-box');
+    const inpW = el('input');
+    inpW.dataset.f = 'unitWeight';
+    inpW.setAttribute('inputmode', 'decimal');
+    inpW.placeholder = state.stUnit === 'kg' ? '如 2535' : '如 2.535';
+    inpW.autocomplete = 'off';
+    inpW.addEventListener('input', computeAndRender);
+    const unitW = el('span', state.stUnit === 'kg' ? 'kg' : '吨', 'unit');
+    unitW.dataset.u = 'weight';
+    boxW.append(inpW, unitW);
+    fW.append(boxW);
+
+    const fQ = el('label', undefined, 'field');
+    fQ.append(el('span', '数量（支数）', 'field-label'));
+    const boxQ = el('span', undefined, 'input-box');
+    const inpQ = el('input');
+    inpQ.dataset.f = 'quantity';
+    inpQ.setAttribute('inputmode', 'numeric');
+    inpQ.placeholder = '如 40';
+    inpQ.autocomplete = 'off';
+    inpQ.addEventListener('input', computeAndRender);
+    boxQ.append(inpQ, el('span', '支', 'unit'));
+    fQ.append(boxQ);
+
+    grid.append(fW, fQ);
+    const meta = el('p', '', 'sub-row-meta');
+    row.append(head, grid, meta);
+    container.append(row);
+    relabelSteelRows();
+    if (focus) inpW.focus();
+  }
+
+  function relabelSteelRows() {
+    const rows = $$('#st-rows .sub-row');
+    rows.forEach((row, idx) => {
+      $('strong', row).textContent = `第 ${idx + 1} 组钢坯`;
+      $('.btn-del', row).hidden = rows.length <= 1;
+    });
+  }
+
+  function readSteelRows() {
+    return $$('#st-rows .sub-row').map(row => ({
+      el: row,
+      unitWeight: $('[data-f="unitWeight"]', row).value,
+      quantity: $('[data-f="quantity"]', row).value
+    }));
+  }
+
+  function updateSteelRowMetas(rows) {
+    for (const r of rows) {
+      const meta = $('.sub-row-meta', r.el);
+      const wRaw = r.unitWeight.trim().replace(/,/g, '');
+      const qRaw = r.quantity.trim().replace(/,/g, '');
+      if (!wRaw && !qRaw) {
+        meta.textContent = '填入单根钢重和支数后自动小计本组重量';
+        continue;
+      }
+      if (/^\d+(?:\.\d+)?$/.test(wRaw) && /^\d+$/.test(qRaw) && Number(wRaw) > 0 && Number(qRaw) > 0) {
+        const wKg = state.stUnit === 'ton' ? Number(wRaw) * 1000 : Number(wRaw);
+        const totalKg = Math.round(wKg * Number(qRaw) * 100) / 100;
+        meta.replaceChildren(
+          document.createTextNode('本组合计：'),
+          el('strong', `${(totalKg / 1000).toFixed(3)} 吨`),
+          document.createTextNode(`（${C.formatGrouped(trimDecimalZeros(totalKg.toFixed(2)))} kg）`)
+        );
+      } else {
+        meta.textContent = '请补全本组单根钢重和正整数支数';
+      }
+    }
+  }
+
+  function computeSteelMode() {
+    const rows = readSteelRows();
+    updateSteelRowMetas(rows);
+    const hasAny = rows.some(r => r.unitWeight.trim() !== '' || r.quantity.trim() !== '');
+
+    const wStd = C.WEIGHTS_KG[state.spec][state.stLen];
+    const bfStd = C.BUNDLE_FACTOR_STR[state.spec];
+    const nfStd = C.NEG_DIFF_FACTOR_STR[state.spec];
+    const lenLabel = state.stLen === 'nine' ? '9米' : '12米';
+
+    if (!hasAny) {
+      renderIdleReadout(
+        '钢重算包',
+        `请输入单根钢重和数量（支数），实时算出钢坯总重、成品理论重、实际负差重（吨）以及可出整包数。`,
+        `Φ${state.spec} ${lenLabel}：钢重×数量 → ×${bfStd}÷${C.formatGrouped(wStd)}kg=出包数 → ×负差 ${nfStd} 算实重（吨）`
+      );
+      return;
+    }
+
+    try {
+      const res = C.calculateFromSteelBillets({
+        spec: state.spec,
+        length: state.stLen,
+        unit: state.stUnit,
+        rows,
+        customBundleWeightKg: state.stBundleCustom ? $('#st-bundle-kg').value : '',
+        customBundleFactor: state.stBFactorCustom ? $('#st-bfactor').value : '',
+        customNegFactor: state.stNFactorCustom ? $('#st-nfactor').value : ''
+      });
+
+      setMobileStrip(
+        `Φ${res.spec} ${res.lengthLabel}`,
+        `${res.roundBundles} 包`,
+        `负差 ${res.actualFinishedTonText} 吨`,
+        'pass'
+      );
+
+      const out = $('#live-readout');
+      out.replaceChildren();
+
+      const top = el('div', undefined, 'readout-top');
+      top.append(
+        el('span', `Φ${res.spec} ${res.lengthLabel} 可出货包数`, 'readout-title'),
+        el('span', `共 ${res.totalQty} 支 · ${res.diffInfo.label}`, 'status-tag pass')
+      );
+      out.append(top);
+
+      out.append(el('div', `${res.roundBundles} 包`, 'hero-num'));
+      out.append(el(
+        'p',
+        `四舍五入出 ${res.roundBundles} 包（精确 ${res.exactBundlesFixed2} 包｜理论直除 ${res.rawBundlesFixed2} 包）`,
+        'hero-sub pass'
+      ));
+
+      // 3-column headline summary: 钢坯总重 | 成品理论重 | 实际负差重
+      const mGrid = el('div', undefined, 'readout-metrics-grid');
+      const m1 = el('div', undefined, 'readout-metric');
+      m1.append(el('span', '钢坯总重'), el('strong', `${res.totalBilletTonText} 吨`));
+      const m2 = el('div', undefined, 'readout-metric');
+      m2.append(el('span', '成品理论重'), el('strong', `${res.theoFinishedTonText} 吨`, 'em-warn'));
+      const m3 = el('div', undefined, 'readout-metric');
+      m3.append(el('span', `实际负差(×${res.negFactorStr})`), el('strong', `${res.actualFinishedTonText} 吨`, 'em-pass'));
+      mGrid.append(m1, m2, m3);
+      out.append(mGrid);
+
+      // 3-line formula trace
+      const trace = el('div', undefined, 'formula-trace');
+      trace.append(
+        el('div', res.formulaBilletText, 'formula-trace-line'),
+        el('div', res.formulaBundleText, 'formula-trace-line'),
+        el('div', res.formulaNegDiffText, 'formula-trace-line')
+      );
+      out.append(trace);
+
+      out.append(buildKvList([
+        ['钢坯总数量', `${res.totalQty} 支（${res.groups.length} 组）`],
+        ['钢坯总重（投入）', `${res.totalBilletTonText} 吨（${res.totalBilletKgText} kg）`],
+        [`折算理计重（×${res.bundleFactorStr}）`, `${res.adjustedTonText} 吨（${res.adjustedKgText} kg）`],
+        [`${res.lengthLabel}整包重量`, `${res.bundleWeightTonText} 吨/包（${res.bundleWeightKgText} kg）`],
+        [`成品理论总重（${res.roundBundles}包）`, `${res.theoFinishedTonText} 吨（${res.theoFinishedKgText} kg）`],
+        [`实际负差总重（×${res.negFactorStr}）`, `${res.actualFinishedTonText} 吨（${res.actualFinishedKgText} kg）`, 'em-pass'],
+        ['负差扣减量', `-${res.deductTonText} 吨（${res.diffInfo.label}）`, 'em-warn']
+      ]));
+
+      // Other cut length live comparison card
+      out.append(el('div', '另一长度同屏对比', 'readout-section-title'));
+      const stack = el('div', undefined, 'compare-stack');
+      const card = el('div', undefined, 'compare-card');
+      const cHead = el('div', undefined, 'compare-card-head');
+      cHead.append(
+        el('strong', `若切 ${res.otherLength.lengthLabel}（${res.otherLength.bundleWeightKgText} kg/包）`),
+        el('span', `${res.otherLength.roundBundles} 包`, 'big')
+      );
+      const cSub = el(
+        'div',
+        `精确 ${res.otherLength.exactBundlesFixed2} 包｜理论重 ${res.otherLength.theoFinishedTonText} 吨｜负差重 ${res.otherLength.actualFinishedTonText} 吨`,
+        'compare-card-sub'
+      );
+      const swBtn = el('button', `切换到 ${res.otherLength.lengthLabel} 计算`, 'inline-switch-btn');
+      swBtn.type = 'button';
+      swBtn.addEventListener('click', () => setSteelLen(res.otherLength.length));
+      card.append(cHead, cSub, swBtn);
+      stack.append(card);
+      out.append(stack);
+
+      const transferCount = res.roundBundles > 0 ? res.roundBundles : res.ceilBundles;
+      out.append(buildActionStrip({
+        disabled: false,
+        transfer: {
+          label: `带入「包数算负差」（Φ${res.spec} ${res.lengthLabel} ${transferCount} 包）`,
+          onClick: () => {
+            $('#nd-nine').value = res.length === 'nine' ? String(transferCount) : '';
+            $('#nd-twelve').value = res.length === 'twelve' ? String(transferCount) : '';
+            setMode('negdiff');
+            showToast(`已带入 Φ${res.spec} ${res.lengthLabel} ${transferCount} 包`);
+          }
+        }
+      }));
+
+      latestSnapshot = {
+        modeTag: '钢重算包',
+        title: `Φ${res.spec} ${res.lengthLabel} 钢重算包（${res.totalQty}支）`,
+        resultText: `${res.roundBundles} 包 / ${res.actualFinishedTonText} 吨`,
+        lines: [
+          res.formulaBilletText,
+          res.formulaBundleText,
+          `成品理论重：${res.theoFinishedTonText} 吨`,
+          res.formulaNegDiffText
+        ],
+        shareText: [
+          `【钢重算包】Φ${res.spec} ${res.lengthLabel}（共 ${res.totalQty} 支）`,
+          res.formulaBilletText,
+          res.formulaBundleText,
+          `成品理论重（${res.roundBundles}包）：${res.theoFinishedTonText} 吨`,
+          `实际负差重（×${res.negFactorStr}）：${res.actualFinishedTonText} 吨`
+        ].join('\n')
+      };
+    } catch (err) {
+      renderErrorReadout('钢重算包', err.message);
+    }
+  }
+
   function computeAndRender() {
     updateOverrideSummaries();
     if (state.mode === 'bundles') computeBundlesMode();
-    else computeNegDiffMode();
+    else if (state.mode === 'negdiff') computeNegDiffMode();
+    else computeSteelMode();
   }
 
   // ---- Save & Clear Actions ----
@@ -957,7 +1274,7 @@
       state.bwBundleCustom = false;
       state.bwFactorCustom = false;
       syncSpecDefaults();
-    } else {
+    } else if (state.mode === 'negdiff') {
       $('#nd-nine').value = '';
       $('#nd-twelve').value = '';
       $('#nd-custom-rows').replaceChildren();
@@ -965,6 +1282,13 @@
       state.ndFactorCustom = false;
       state.ndNineKgCustom = false;
       state.ndTwelveKgCustom = false;
+      syncSpecDefaults();
+    } else {
+      $('#st-rows').replaceChildren();
+      addSteelRow(false);
+      state.stBundleCustom = false;
+      state.stBFactorCustom = false;
+      state.stNFactorCustom = false;
       syncSpecDefaults();
     }
     computeAndRender();
@@ -1167,6 +1491,51 @@
 
     $('#add-nd-custom').addEventListener('click', () => addNdCustomRow(true));
 
+    // Mode 3 (钢重算包) controls
+    for (const b of $$('[data-stunit]')) {
+      b.addEventListener('click', () => setSteelUnit(b.dataset.stunit));
+    }
+    for (const b of $$('[data-stlen]')) {
+      b.addEventListener('click', () => setSteelLen(b.dataset.stlen));
+    }
+    $('#add-st-row').addEventListener('click', () => addSteelRow(true));
+
+    $('#st-bundle-kg').addEventListener('input', () => {
+      const std = String(C.WEIGHTS_KG[state.spec][state.stLen]);
+      state.stBundleCustom = $('#st-bundle-kg').value.trim() !== std;
+      $('#st-bundle-reset').hidden = !state.stBundleCustom;
+      computeAndRender();
+    });
+    $('#st-bundle-reset').addEventListener('click', () => {
+      state.stBundleCustom = false;
+      syncSpecDefaults();
+      computeAndRender();
+    });
+
+    $('#st-bfactor').addEventListener('input', () => {
+      const std = C.BUNDLE_FACTOR_STR[state.spec];
+      state.stBFactorCustom = $('#st-bfactor').value.trim() !== std;
+      $('#st-bfactor-reset').hidden = !state.stBFactorCustom;
+      computeAndRender();
+    });
+    $('#st-bfactor-reset').addEventListener('click', () => {
+      state.stBFactorCustom = false;
+      syncSpecDefaults();
+      computeAndRender();
+    });
+
+    $('#st-nfactor').addEventListener('input', () => {
+      const std = C.NEG_DIFF_FACTOR_STR[state.spec];
+      state.stNFactorCustom = $('#st-nfactor').value.trim() !== std;
+      $('#st-nfactor-reset').hidden = !state.stNFactorCustom;
+      computeAndRender();
+    });
+    $('#st-nfactor-reset').addEventListener('click', () => {
+      state.stNFactorCustom = false;
+      syncSpecDefaults();
+      computeAndRender();
+    });
+
     // Drawers
     $('#open-ref-btn').addEventListener('click', () => openDrawer('ref-drawer'));
     $('#open-ledger-btn').addEventListener('click', () => openDrawer('ledger-drawer'));
@@ -1198,6 +1567,8 @@
     buildSpecDeck();
     renderSpecStats();
     renderWeightQuickChips();
+    renderSteelQuickChips();
+    addSteelRow(false);
     syncSpecDefaults();
     updateLedgerBadge();
     renderSeqSummary();

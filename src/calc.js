@@ -523,6 +523,159 @@
     };
   }
 
+  // ---- Mode 3: 钢重与数量算理论重、负差实重及可出包数 ----
+  // 1) 钢坯总重 = ∑(单根钢重 × 数量)
+  // 2) 可出包数 = 钢坯总重 × 算包系数(1.0299/1.0199/1.0099) ÷ (9m/12m)整包重量（四舍五入取整）
+  // 3) 成品理论重 = 可出包数 × 整包重；实际负差重 = 可出包数 × 整包重 × 负差系数(0.952/0.962/0.972)
+  function calculateFromSteelBillets(input) {
+    const spec = ensureSpec(input.spec);
+    const length = ensureLength(input.length);
+    const unit = input.unit === 'ton' ? 'ton' : 'kg';
+    const rawRows = Array.isArray(input.rows) ? input.rows : [];
+
+    const groups = [];
+    let totalQty = 0;
+    let totalBilletKgRat = { n: 0n, d: 1n };
+
+    rawRows.forEach((row, idx) => {
+      const wRaw = String(row && row.unitWeight != null ? row.unitWeight : '').trim();
+      const qRaw = String(row && row.quantity != null ? row.quantity : '').trim();
+      if (wRaw === '' && qRaw === '') return;
+
+      const wRat = parseDecimalRat(wRaw, `第 ${idx + 1} 组单根钢重`, { allowZero: false, maxDecimals: 4 });
+      const qRat = parseDecimalRat(qRaw, `第 ${idx + 1} 组数量`, { allowZero: false, maxDecimals: 0 });
+      const qtyInt = Number(ratToFixed(qRat, 0));
+      const unitKgRat = unit === 'ton' ? ratMul(wRat, { n: 1000n, d: 1n }) : wRat;
+      const groupKgRat = ratMul(unitKgRat, makeRat(BigInt(qtyInt), 1n));
+
+      totalQty += qtyInt;
+      totalBilletKgRat = ratAdd(totalBilletKgRat, groupKgRat);
+
+      groups.push({
+        index: groups.length + 1,
+        unitWeightText: unit === 'ton'
+          ? `${formatGrouped(ratToTrimmed(wRat, 4))} 吨`
+          : `${formatKg(unitKgRat, 2)} kg`,
+        unitKgText: formatKg(unitKgRat, 2),
+        qty: qtyInt,
+        groupKgText: formatKg(groupKgRat, 2),
+        groupTonText: formatTon(groupKgRat)
+      });
+    });
+
+    if (groups.length === 0) {
+      throw new Error('请至少填写一组单根钢重与数量');
+    }
+
+    const stdBundleFactorStr = BUNDLE_FACTOR_STR[spec];
+    const hasCustomBF = input.customBundleFactor !== undefined && String(input.customBundleFactor).trim() !== '';
+    const bundleFactorRat = hasCustomBF
+      ? parseDecimalRat(input.customBundleFactor, '算包数系数', { allowZero: false, maxDecimals: 6 })
+      : parseDecimalRat(stdBundleFactorStr, '算包数系数', { allowZero: false, maxDecimals: 6 });
+    const bundleFactorStr = ratToTrimmed(bundleFactorRat, 6);
+    const isCustomBundleFactor = bundleFactorStr !== stdBundleFactorStr;
+
+    const stdNegFactorStr = NEG_DIFF_FACTOR_STR[spec];
+    const hasCustomNF = input.customNegFactor !== undefined && String(input.customNegFactor).trim() !== '';
+    const negFactorRat = hasCustomNF
+      ? parseDecimalRat(input.customNegFactor, '负差系数', { allowZero: false, maxDecimals: 6 })
+      : parseDecimalRat(stdNegFactorStr, '负差系数', { allowZero: false, maxDecimals: 6 });
+    const negFactorStr = ratToTrimmed(negFactorRat, 6);
+    const isCustomNegFactor = negFactorStr !== stdNegFactorStr;
+    const diffInfo = calcDiffPercentInfo(negFactorRat);
+
+    const stdBundleKg = WEIGHTS_KG[spec][length];
+    const hasCustomBW = input.customBundleWeightKg !== undefined && String(input.customBundleWeightKg).trim() !== '';
+    const bundleWeightKgRat = hasCustomBW
+      ? parseDecimalRat(input.customBundleWeightKg, '整包重量', { allowZero: false, maxDecimals: 3 })
+      : makeRat(BigInt(stdBundleKg), 1n);
+    const isCustomBundleWeight = ratToTrimmed(bundleWeightKgRat, 3) !== String(stdBundleKg);
+
+    // 1. 按当前规格老公式算可出包数
+    const adjustedKgRat = ratMul(totalBilletKgRat, bundleFactorRat);
+    const exactBundlesRat = ratDiv(adjustedKgRat, bundleWeightKgRat);
+    const floorBundles = ratFloorInt(exactBundlesRat);
+    const roundBundles = ratRoundInt(exactBundlesRat);
+    const ceilBundles = ratCeilInt(exactBundlesRat);
+    const remainderAdjustedKgRat = ratSub(adjustedKgRat, ratMul(makeRat(BigInt(floorBundles), 1n), bundleWeightKgRat));
+
+    // 不乘系数理论直除包数参考
+    const rawBundlesRat = ratDiv(totalBilletKgRat, bundleWeightKgRat);
+
+    // 2. 这批出货的成品理论重 & 负差实际重（吨）
+    const theoFinishedKgRat = ratMul(makeRat(BigInt(roundBundles), 1n), bundleWeightKgRat);
+    const actualFinishedKgRat = ratMul(theoFinishedKgRat, negFactorRat);
+    const deductKgRat = ratSub(theoFinishedKgRat, actualFinishedKgRat);
+
+    // 3. 另一长度同屏对比
+    const otherLen = length === 'nine' ? 'twelve' : 'nine';
+    const otherBundleKg = WEIGHTS_KG[spec][otherLen];
+    const otherBundleKgRat = makeRat(BigInt(otherBundleKg), 1n);
+    const otherExactBundlesRat = ratDiv(adjustedKgRat, otherBundleKgRat);
+    const otherRound = ratRoundInt(otherExactBundlesRat);
+    const otherFloor = ratFloorInt(otherExactBundlesRat);
+    const otherTheoKgRat = ratMul(makeRat(BigInt(otherRound), 1n), otherBundleKgRat);
+    const otherActualKgRat = ratMul(otherTheoKgRat, negFactorRat);
+
+    const lengthLabel = length === 'nine' ? '9米' : '12米';
+    const otherLengthLabel = otherLen === 'nine' ? '9米' : '12米';
+
+    const formulaBilletText = groups.length === 1
+      ? `钢坯：${groups[0].unitWeightText} × ${groups[0].qty} 支 = ${formatTon(totalBilletKgRat)} 吨（${formatKg(totalBilletKgRat, 2)} kg）`
+      : `钢坯：共 ${groups.length} 组 ${totalQty} 支 = ${formatTon(totalBilletKgRat)} 吨（${formatKg(totalBilletKgRat, 2)} kg）`;
+
+    const formulaBundleText = `出包：${formatKg(totalBilletKgRat, 2)} kg × ${bundleFactorStr} ÷ ${formatKg(bundleWeightKgRat, 2)} kg = ${ratToFixed(exactBundlesRat, 2)} ≈ ${roundBundles} 包`;
+    const formulaNegDiffText = `负差：${roundBundles} 包 × ${formatTon(bundleWeightKgRat)} 吨 × ${negFactorStr} = ${formatTon(actualFinishedKgRat)} 吨`;
+
+    return {
+      spec,
+      length,
+      lengthLabel,
+      unit,
+      groups,
+      totalQty,
+      totalBilletKg: ratToNumber(totalBilletKgRat),
+      totalBilletKgText: formatKg(totalBilletKgRat, 2),
+      totalBilletTonText: formatTon(totalBilletKgRat),
+      bundleWeightKgText: formatKg(bundleWeightKgRat, 2),
+      bundleWeightTonText: formatTon(bundleWeightKgRat),
+      isCustomBundleWeight,
+      bundleFactorStr,
+      isCustomBundleFactor,
+      negFactorStr,
+      isCustomNegFactor,
+      diffInfo,
+      adjustedKgText: formatKg(adjustedKgRat, 2),
+      adjustedTonText: formatTon(adjustedKgRat),
+      rawBundlesFixed2: ratToFixed(rawBundlesRat, 2),
+      rawRoundBundles: ratRoundInt(rawBundlesRat),
+      exactBundlesFixed2: ratToFixed(exactBundlesRat, 2),
+      floorBundles,
+      roundBundles,
+      ceilBundles,
+      remainderAdjustedKgText: formatKg(remainderAdjustedKgRat, 2),
+      theoFinishedKgText: formatKg(theoFinishedKgRat, 2),
+      theoFinishedTonText: formatTon(theoFinishedKgRat),
+      actualFinishedKgText: formatKg(actualFinishedKgRat, 2),
+      actualFinishedTonText: formatTon(actualFinishedKgRat),
+      deductTonText: formatTon(deductKgRat),
+      deductKgText: formatKg(deductKgRat, 2),
+      formulaBilletText,
+      formulaBundleText,
+      formulaNegDiffText,
+      otherLength: {
+        length: otherLen,
+        lengthLabel: otherLengthLabel,
+        bundleWeightKgText: formatGrouped(String(otherBundleKg)),
+        exactBundlesFixed2: ratToFixed(otherExactBundlesRat, 2),
+        floorBundles: otherFloor,
+        roundBundles: otherRound,
+        theoFinishedTonText: formatTon(otherTheoKgRat),
+        actualFinishedTonText: formatTon(otherActualKgRat)
+      }
+    };
+  }
+
   function getSpecReferenceTable() {
     return SPECS.map(spec => {
       const negFactorStr = NEG_DIFF_FACTOR_STR[spec];
@@ -554,6 +707,7 @@
     calculateBundlesFromWeight,
     summarizeSeqEntries,
     calculateNegDiffFromBundles,
+    calculateFromSteelBillets,
     formatGrouped
   };
 
