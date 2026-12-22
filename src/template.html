@@ -51,6 +51,7 @@
     <div class="shell desktop-tabs" role="tablist">
       <button type="button" class="tab-item" role="tab" data-mode="bundles" aria-selected="true">重量算包数</button>
       <button type="button" class="tab-item" role="tab" data-mode="weights" aria-selected="false">包数算重量</button>
+      <button type="button" class="tab-item" role="tab" data-mode="theory" aria-selected="false">理论算实际</button>
       <button type="button" class="tab-item" role="tab" data-mode="steel" aria-selected="false">钢重算包</button>
     </div>
   </nav>
@@ -323,26 +324,82 @@
           </details>
         </div>
       </section>
+
+      <!-- MODE 4: 理论重量算实际重量 -->
+      <section id="panel-theory" role="tabpanel" hidden>
+        <div class="card-stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>输入理论总重量</h2>
+              <div class="seg-mini" role="group" aria-label="理论重量单位">
+                <button type="button" data-thunit="ton" aria-pressed="true">吨</button>
+                <button type="button" data-thunit="kg" aria-pressed="false">kg</button>
+              </div>
+            </div>
+
+            <div class="form-stack">
+              <div class="field">
+                <label class="f-label" for="th-weight">
+                  <span id="th-weight-label">理论总重</span>
+                  <span class="f-hint" id="th-weight-conv"></span>
+                </label>
+                <div class="inp-wrap">
+                  <input id="th-weight" inputmode="decimal" placeholder="如 100" autocomplete="off">
+                  <span class="inp-unit" id="th-weight-unit">吨</span>
+                </div>
+              </div>
+
+              <div class="quick-row" id="th-quick-row"></div>
+            </div>
+          </div>
+
+          <details class="card fold">
+            <summary>
+              <span>微调实重系数</span>
+              <span class="fold-val" id="th-override-tag">标准</span>
+            </summary>
+            <div class="fold-body">
+              <div class="field">
+                <div class="f-label">
+                  <label for="th-afactor">实重系数</label>
+                  <button type="button" class="f-reset" id="th-afactor-reset" hidden>恢复</button>
+                </div>
+                <div class="inp-wrap">
+                  <input id="th-afactor" inputmode="decimal" autocomplete="off">
+                  <span class="inp-unit">倍</span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
     </div>
   </main>
 
   <!-- Native iOS-style Fixed Bottom Tab Bar (Mobile) -->
   <nav class="bottom-nav" aria-label="底部功能切换">
     <button type="button" class="bnav-btn" data-mode="bundles" aria-selected="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 3v18M5 8l7-5 7 5M5 16h14"/>
       </svg>
       <span>重量算包数</span>
     </button>
     <button type="button" class="bnav-btn" data-mode="weights" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="3" y="7" width="18" height="13" rx="2"/>
         <path d="M8 7V5a4 4 0 0 1 8 0v2M8 13h8"/>
       </svg>
       <span>包数算重量</span>
     </button>
+    <button type="button" class="bnav-btn" data-mode="theory" aria-selected="false">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 17l6-6 4 4 6-8"/>
+        <path d="M16 7h4v4"/>
+      </svg>
+      <span>理论算实际</span>
+    </button>
     <button type="button" class="bnav-btn" data-mode="steel" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 7h16M4 12h16M4 17h10"/>
         <circle cx="18" cy="17" r="2.5"/>
       </svg>
@@ -376,7 +433,7 @@
         <div class="formula-note">
           <p><strong>1. 重量算包数：</strong>重量 × 算包系数 ÷ (9m/12m)包重 = 包数（四舍五入取整）</p>
           <p><strong>2. 理论重量：</strong>包数 × 单包重量（吨）</p>
-          <p><strong>3. 实际重量：</strong>理论重量 × 实重系数（Φ12 ×0.952 ｜ Φ14–20 ×0.962 ｜ Φ22–32 ×0.972）</p>
+          <p><strong>3. 实际重量：</strong>理论重量 × 实重系数（Φ12 ×0.952 ｜ Φ14–20 ×0.962 ｜ Φ22–32 ×0.972），按地磅 2kg 分度自动取双数（吨的第 3 位小数恒为双数）</p>
         </div>
       </div>
     </div>

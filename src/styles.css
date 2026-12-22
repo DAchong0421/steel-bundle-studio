@@ -184,7 +184,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 
 .desktop-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .tab-item {
@@ -964,9 +964,9 @@ details.fold[open] > summary::after { content: "−"; }
   z-index: 40;
   background: rgba(255, 255, 255, .96);
   border-top: 1px solid var(--line);
-  padding: 5px 8px calc(6px + env(safe-area-inset-bottom));
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  padding: 5px 6px calc(6px + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
 }
 
 .bnav-btn {
@@ -974,14 +974,16 @@ details.fold[open] > summary::after { content: "−"; }
   background: transparent;
   color: var(--muted);
   min-height: 46px;
+  padding: 2px 2px;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: .74rem;
+  font-size: .71rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .bnav-btn[aria-selected="true"] {

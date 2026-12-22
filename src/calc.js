@@ -150,6 +150,15 @@
   function fmtKg(r, maxDec = 2) { return fmtGroup(toTrimmed(r, maxDec)); }
   function fmtTon(r) { return fmtGroup(toFixed(div(r, THOUSAND), 3)); }
 
+  const TWO = { n: 2n, d: 1n };
+
+  // 地磅 2kg 分度取双数：四舍五入到最接近的 2kg（吨的第 3 位小数恒为双数 0/2/4/6/8）
+  function roundEven2Kg(kgRat) {
+    const half = div(kgRat, TWO);
+    const k = BigInt(toFixed(half, 0));
+    return rat(k * 2n, 1n);
+  }
+
   function diffLabelFromFactor(factorRat) {
     const pct = mul(sub(factorRat, ONE), HUNDRED);
     const txt = toTrimmed(pct, 2);
@@ -196,7 +205,7 @@
     const floorBundles = floorInt(exactBundles);
 
     const theoryKg = mul(rat(BigInt(roundBundles), 1n), bwKg);
-    const actualKg = mul(theoryKg, af);
+    const actualKg = roundEven2Kg(mul(theoryKg, af));
 
     const lengthLabel = length === 'nine' ? '9米' : '12米';
     const otherLen = length === 'nine' ? 'twelve' : 'nine';
@@ -256,7 +265,7 @@
       );
       const af = parseRat(ACTUAL_FACTOR_STR[item.spec] || '0.972', '实重系数');
       const thKg = mul(rat(BigInt(bundles), 1n), bwKg);
-      const acKg = mul(thKg, af);
+      const acKg = roundEven2Kg(mul(thKg, af));
 
       totalBundles += bundles;
       totalInputKg = add(totalInputKg, inKg);
@@ -324,7 +333,7 @@
     function pushRow(label, bRat, wKgRat) {
       if (bRat.n <= 0n) return;
       const thKg = mul(bRat, wKgRat);
-      const acKg = mul(thKg, af);
+      const acKg = roundEven2Kg(mul(thKg, af));
       totalBundles = add(totalBundles, bRat);
       totalTheoryKg = add(totalTheoryKg, thKg);
       totalActualKg = add(totalActualKg, acKg);
@@ -336,7 +345,7 @@
         bundleTonText: wTonText,
         theoryTonText: fmtTon(thKg),
         actualTonText: fmtTon(acKg),
-        actualKgText: fmtKg(acKg),
+        actualKgText: fmtKg(acKg, 0),
         formulaText: `${bText}包 × ${wTonText}吨 = 理论 ${fmtTon(thKg)}吨 ｜ 实际 ${fmtTon(acKg)}吨`
       });
     }
@@ -432,16 +441,16 @@
     const exactBundles = div(adjustedKg, bwKg);
     const roundBundles = roundInt(exactBundles);
 
-    // 成品理论重量 & 实际重量（吨）
+    // 成品理论重量 & 实际重量（2kg双数，吨）
     const theoryKg = mul(rat(BigInt(roundBundles), 1n), bwKg);
-    const actualKg = mul(theoryKg, af);
+    const actualKg = roundEven2Kg(mul(theoryKg, af));
 
     const lengthLabel = length === 'nine' ? '9米' : '12米';
     const otherLen = length === 'nine' ? 'twelve' : 'nine';
     const otherBwKg = rat(BigInt(WEIGHTS_KG[spec][otherLen]), 1n);
     const otherRound = roundInt(div(adjustedKg, otherBwKg));
     const otherTheoryKg = mul(rat(BigInt(otherRound), 1n), otherBwKg);
-    const otherActualKg = mul(otherTheoryKg, af);
+    const otherActualKg = roundEven2Kg(mul(otherTheoryKg, af));
 
     const formulaLine1 = groups.length === 1
       ? `钢坯：${groups[0].unitText} × ${groups[0].qty}支 = ${fmtTon(totalBilletKg)} 吨`
@@ -481,6 +490,47 @@
     };
   }
 
+  // ---- 4. 理论重量算实际重量（输入理论总量 → 按规格实重系数算出实际重量，2kg双数） ----
+  function calcActualFromTheory(input) {
+    const spec = checkSpec(input.spec);
+    const unit = input.unit === 'kg' ? 'kg' : 'ton';
+    const rawW = parseRat(input.weight, '理论重量', { maxDecimals: 4 });
+    const theoryKg = unit === 'ton' ? mul(rawW, THOUSAND) : rawW;
+
+    const stdAF = ACTUAL_FACTOR_STR[spec];
+    const af = String(input.customActualFactor || '').trim()
+      ? parseRat(input.customActualFactor, '实重系数')
+      : parseRat(stdAF, '实重系数');
+    const afStr = toTrimmed(af, 6);
+
+    const rawActualKg = mul(theoryKg, af);
+    const actualKg = roundEven2Kg(rawActualKg);
+    const diffKg = sub(theoryKg, actualKg);
+
+    const rawActualTonText = fmtTon(rawActualKg);
+    const actualTonText = fmtTon(actualKg);
+    const adjusted = rawActualTonText !== actualTonText;
+
+    const formulaText = adjusted
+      ? `${fmtTon(theoryKg)} 吨 × ${afStr} = ${rawActualTonText} 吨 → 磅重双数 ${actualTonText} 吨`
+      : `${fmtTon(theoryKg)} 吨 × ${afStr} = ${actualTonText} 吨`;
+
+    return {
+      spec,
+      unit,
+      actualFactorStr: afStr,
+      diffPercentLabel: diffLabelFromFactor(af),
+      theoryTonText: fmtTon(theoryKg),
+      theoryKgText: fmtKg(theoryKg),
+      rawActualTonText,
+      actualTonText,
+      actualKgText: fmtKg(actualKg, 0),
+      diffTonText: fmtTon(diffKg),
+      adjustedToEven: adjusted,
+      formulaText
+    };
+  }
+
   function getSpecTable() {
     return SPECS.map(spec => {
       const afStr = ACTUAL_FACTOR_STR[spec];
@@ -512,6 +562,7 @@
     summarizeSeqList,
     calcWeightsByBundles,
     calcFromSteelBillets,
+    calcActualFromTheory,
     fmtGroup
   };
 

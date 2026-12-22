@@ -201,7 +201,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 
 .desktop-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .tab-item {
@@ -981,9 +981,9 @@ details.fold[open] > summary::after { content: "−"; }
   z-index: 40;
   background: rgba(255, 255, 255, .96);
   border-top: 1px solid var(--line);
-  padding: 5px 8px calc(6px + env(safe-area-inset-bottom));
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  padding: 5px 6px calc(6px + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
 }
 
 .bnav-btn {
@@ -991,14 +991,16 @@ details.fold[open] > summary::after { content: "−"; }
   background: transparent;
   color: var(--muted);
   min-height: 46px;
+  padding: 2px 2px;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: .74rem;
+  font-size: .71rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .bnav-btn[aria-selected="true"] {
@@ -1184,6 +1186,7 @@ details.fold[open] > summary::after { content: "−"; }
     <div class="shell desktop-tabs" role="tablist">
       <button type="button" class="tab-item" role="tab" data-mode="bundles" aria-selected="true">重量算包数</button>
       <button type="button" class="tab-item" role="tab" data-mode="weights" aria-selected="false">包数算重量</button>
+      <button type="button" class="tab-item" role="tab" data-mode="theory" aria-selected="false">理论算实际</button>
       <button type="button" class="tab-item" role="tab" data-mode="steel" aria-selected="false">钢重算包</button>
     </div>
   </nav>
@@ -1456,26 +1459,82 @@ details.fold[open] > summary::after { content: "−"; }
           </details>
         </div>
       </section>
+
+      <!-- MODE 4: 理论重量算实际重量 -->
+      <section id="panel-theory" role="tabpanel" hidden>
+        <div class="card-stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>输入理论总重量</h2>
+              <div class="seg-mini" role="group" aria-label="理论重量单位">
+                <button type="button" data-thunit="ton" aria-pressed="true">吨</button>
+                <button type="button" data-thunit="kg" aria-pressed="false">kg</button>
+              </div>
+            </div>
+
+            <div class="form-stack">
+              <div class="field">
+                <label class="f-label" for="th-weight">
+                  <span id="th-weight-label">理论总重</span>
+                  <span class="f-hint" id="th-weight-conv"></span>
+                </label>
+                <div class="inp-wrap">
+                  <input id="th-weight" inputmode="decimal" placeholder="如 100" autocomplete="off">
+                  <span class="inp-unit" id="th-weight-unit">吨</span>
+                </div>
+              </div>
+
+              <div class="quick-row" id="th-quick-row"></div>
+            </div>
+          </div>
+
+          <details class="card fold">
+            <summary>
+              <span>微调实重系数</span>
+              <span class="fold-val" id="th-override-tag">标准</span>
+            </summary>
+            <div class="fold-body">
+              <div class="field">
+                <div class="f-label">
+                  <label for="th-afactor">实重系数</label>
+                  <button type="button" class="f-reset" id="th-afactor-reset" hidden>恢复</button>
+                </div>
+                <div class="inp-wrap">
+                  <input id="th-afactor" inputmode="decimal" autocomplete="off">
+                  <span class="inp-unit">倍</span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
     </div>
   </main>
 
   <!-- Native iOS-style Fixed Bottom Tab Bar (Mobile) -->
   <nav class="bottom-nav" aria-label="底部功能切换">
     <button type="button" class="bnav-btn" data-mode="bundles" aria-selected="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 3v18M5 8l7-5 7 5M5 16h14"/>
       </svg>
       <span>重量算包数</span>
     </button>
     <button type="button" class="bnav-btn" data-mode="weights" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="3" y="7" width="18" height="13" rx="2"/>
         <path d="M8 7V5a4 4 0 0 1 8 0v2M8 13h8"/>
       </svg>
       <span>包数算重量</span>
     </button>
+    <button type="button" class="bnav-btn" data-mode="theory" aria-selected="false">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 17l6-6 4 4 6-8"/>
+        <path d="M16 7h4v4"/>
+      </svg>
+      <span>理论算实际</span>
+    </button>
     <button type="button" class="bnav-btn" data-mode="steel" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 7h16M4 12h16M4 17h10"/>
         <circle cx="18" cy="17" r="2.5"/>
       </svg>
@@ -1509,7 +1568,7 @@ details.fold[open] > summary::after { content: "−"; }
         <div class="formula-note">
           <p><strong>1. 重量算包数：</strong>重量 × 算包系数 ÷ (9m/12m)包重 = 包数（四舍五入取整）</p>
           <p><strong>2. 理论重量：</strong>包数 × 单包重量（吨）</p>
-          <p><strong>3. 实际重量：</strong>理论重量 × 实重系数（Φ12 ×0.952 ｜ Φ14–20 ×0.962 ｜ Φ22–32 ×0.972）</p>
+          <p><strong>3. 实际重量：</strong>理论重量 × 实重系数（Φ12 ×0.952 ｜ Φ14–20 ×0.962 ｜ Φ22–32 ×0.972），按地磅 2kg 分度自动取双数（吨的第 3 位小数恒为双数）</p>
         </div>
       </div>
     </div>
@@ -1687,6 +1746,15 @@ details.fold[open] > summary::after { content: "−"; }
   function fmtKg(r, maxDec = 2) { return fmtGroup(toTrimmed(r, maxDec)); }
   function fmtTon(r) { return fmtGroup(toFixed(div(r, THOUSAND), 3)); }
 
+  const TWO = { n: 2n, d: 1n };
+
+  // 地磅 2kg 分度取双数：四舍五入到最接近的 2kg（吨的第 3 位小数恒为双数 0/2/4/6/8）
+  function roundEven2Kg(kgRat) {
+    const half = div(kgRat, TWO);
+    const k = BigInt(toFixed(half, 0));
+    return rat(k * 2n, 1n);
+  }
+
   function diffLabelFromFactor(factorRat) {
     const pct = mul(sub(factorRat, ONE), HUNDRED);
     const txt = toTrimmed(pct, 2);
@@ -1733,7 +1801,7 @@ details.fold[open] > summary::after { content: "−"; }
     const floorBundles = floorInt(exactBundles);
 
     const theoryKg = mul(rat(BigInt(roundBundles), 1n), bwKg);
-    const actualKg = mul(theoryKg, af);
+    const actualKg = roundEven2Kg(mul(theoryKg, af));
 
     const lengthLabel = length === 'nine' ? '9米' : '12米';
     const otherLen = length === 'nine' ? 'twelve' : 'nine';
@@ -1793,7 +1861,7 @@ details.fold[open] > summary::after { content: "−"; }
       );
       const af = parseRat(ACTUAL_FACTOR_STR[item.spec] || '0.972', '实重系数');
       const thKg = mul(rat(BigInt(bundles), 1n), bwKg);
-      const acKg = mul(thKg, af);
+      const acKg = roundEven2Kg(mul(thKg, af));
 
       totalBundles += bundles;
       totalInputKg = add(totalInputKg, inKg);
@@ -1861,7 +1929,7 @@ details.fold[open] > summary::after { content: "−"; }
     function pushRow(label, bRat, wKgRat) {
       if (bRat.n <= 0n) return;
       const thKg = mul(bRat, wKgRat);
-      const acKg = mul(thKg, af);
+      const acKg = roundEven2Kg(mul(thKg, af));
       totalBundles = add(totalBundles, bRat);
       totalTheoryKg = add(totalTheoryKg, thKg);
       totalActualKg = add(totalActualKg, acKg);
@@ -1873,7 +1941,7 @@ details.fold[open] > summary::after { content: "−"; }
         bundleTonText: wTonText,
         theoryTonText: fmtTon(thKg),
         actualTonText: fmtTon(acKg),
-        actualKgText: fmtKg(acKg),
+        actualKgText: fmtKg(acKg, 0),
         formulaText: `${bText}包 × ${wTonText}吨 = 理论 ${fmtTon(thKg)}吨 ｜ 实际 ${fmtTon(acKg)}吨`
       });
     }
@@ -1969,16 +2037,16 @@ details.fold[open] > summary::after { content: "−"; }
     const exactBundles = div(adjustedKg, bwKg);
     const roundBundles = roundInt(exactBundles);
 
-    // 成品理论重量 & 实际重量（吨）
+    // 成品理论重量 & 实际重量（2kg双数，吨）
     const theoryKg = mul(rat(BigInt(roundBundles), 1n), bwKg);
-    const actualKg = mul(theoryKg, af);
+    const actualKg = roundEven2Kg(mul(theoryKg, af));
 
     const lengthLabel = length === 'nine' ? '9米' : '12米';
     const otherLen = length === 'nine' ? 'twelve' : 'nine';
     const otherBwKg = rat(BigInt(WEIGHTS_KG[spec][otherLen]), 1n);
     const otherRound = roundInt(div(adjustedKg, otherBwKg));
     const otherTheoryKg = mul(rat(BigInt(otherRound), 1n), otherBwKg);
-    const otherActualKg = mul(otherTheoryKg, af);
+    const otherActualKg = roundEven2Kg(mul(otherTheoryKg, af));
 
     const formulaLine1 = groups.length === 1
       ? `钢坯：${groups[0].unitText} × ${groups[0].qty}支 = ${fmtTon(totalBilletKg)} 吨`
@@ -2018,6 +2086,47 @@ details.fold[open] > summary::after { content: "−"; }
     };
   }
 
+  // ---- 4. 理论重量算实际重量（输入理论总量 → 按规格实重系数算出实际重量，2kg双数） ----
+  function calcActualFromTheory(input) {
+    const spec = checkSpec(input.spec);
+    const unit = input.unit === 'kg' ? 'kg' : 'ton';
+    const rawW = parseRat(input.weight, '理论重量', { maxDecimals: 4 });
+    const theoryKg = unit === 'ton' ? mul(rawW, THOUSAND) : rawW;
+
+    const stdAF = ACTUAL_FACTOR_STR[spec];
+    const af = String(input.customActualFactor || '').trim()
+      ? parseRat(input.customActualFactor, '实重系数')
+      : parseRat(stdAF, '实重系数');
+    const afStr = toTrimmed(af, 6);
+
+    const rawActualKg = mul(theoryKg, af);
+    const actualKg = roundEven2Kg(rawActualKg);
+    const diffKg = sub(theoryKg, actualKg);
+
+    const rawActualTonText = fmtTon(rawActualKg);
+    const actualTonText = fmtTon(actualKg);
+    const adjusted = rawActualTonText !== actualTonText;
+
+    const formulaText = adjusted
+      ? `${fmtTon(theoryKg)} 吨 × ${afStr} = ${rawActualTonText} 吨 → 磅重双数 ${actualTonText} 吨`
+      : `${fmtTon(theoryKg)} 吨 × ${afStr} = ${actualTonText} 吨`;
+
+    return {
+      spec,
+      unit,
+      actualFactorStr: afStr,
+      diffPercentLabel: diffLabelFromFactor(af),
+      theoryTonText: fmtTon(theoryKg),
+      theoryKgText: fmtKg(theoryKg),
+      rawActualTonText,
+      actualTonText,
+      actualKgText: fmtKg(actualKg, 0),
+      diffTonText: fmtTon(diffKg),
+      adjustedToEven: adjusted,
+      formulaText
+    };
+  }
+
   function getSpecTable() {
     return SPECS.map(spec => {
       const afStr = ACTUAL_FACTOR_STR[spec];
@@ -2049,6 +2158,7 @@ details.fold[open] > summary::after { content: "−"; }
     summarizeSeqList,
     calcWeightsByBundles,
     calcFromSteelBillets,
+    calcActualFromTheory,
     fmtGroup
   };
 
@@ -2154,7 +2264,7 @@ details.fold[open] > summary::after { content: "−"; }
   // ---- App State ----
   const state = {
     spec: '12',
-    mode: 'bundles',    // 'bundles' | 'weights' | 'steel'
+    mode: 'bundles',    // 'bundles' | 'weights' | 'theory' | 'steel'
     bwUnit: 'kg',
     bwLen: 'twelve',
     bwBundleCustom: false,
@@ -2162,6 +2272,8 @@ details.fold[open] > summary::after { content: "−"; }
     wtAFactorCustom: false,
     wtNineKgCustom: false,
     wtTwelveKgCustom: false,
+    thUnit: 'ton',
+    thAFactorCustom: false,
     stUnit: 'kg',
     stLen: 'twelve',
     stBundleCustom: false,
@@ -2225,6 +2337,8 @@ details.fold[open] > summary::after { content: "−"; }
     if (!state.stBFactorCustom) { $('#st-bfactor').value = bf; $('#st-bfactor-reset').hidden = true; }
     if (!state.stAFactorCustom) { $('#st-afactor').value = af; $('#st-afactor-reset').hidden = true; }
 
+    if (!state.thAFactorCustom) { $('#th-afactor').value = af; $('#th-afactor-reset').hidden = true; }
+
     updateFoldTags();
   }
 
@@ -2234,6 +2348,9 @@ details.fold[open] > summary::after { content: "−"; }
       : '标准';
     $('#wt-override-tag').textContent = state.wtAFactorCustom || state.wtNineKgCustom || state.wtTwelveKgCustom
       ? `已调 ×${$('#wt-afactor').value}`
+      : '标准';
+    $('#th-override-tag').textContent = state.thAFactorCustom
+      ? `已调 ×${$('#th-afactor').value}`
       : '标准';
     $('#st-override-tag').textContent = state.stBundleCustom || state.stBFactorCustom || state.stAFactorCustom
       ? `已调 ×${$('#st-bfactor').value} / ×${$('#st-afactor').value}`
@@ -2246,6 +2363,7 @@ details.fold[open] > summary::after { content: "−"; }
     for (const b of $$('.spec-btn')) b.setAttribute('aria-pressed', String(b.dataset.spec === spec));
     state.bwBundleCustom = state.bwFactorCustom = false;
     state.wtAFactorCustom = state.wtNineKgCustom = state.wtTwelveKgCustom = false;
+    state.thAFactorCustom = false;
     state.stBundleCustom = state.stBFactorCustom = state.stAFactorCustom = false;
     renderSpecMeta();
     syncDefaults();
@@ -2258,7 +2376,7 @@ details.fold[open] > summary::after { content: "−"; }
     for (const btn of $$('[data-mode]')) {
       btn.setAttribute('aria-selected', String(btn.dataset.mode === mode));
     }
-    for (const m of ['bundles', 'weights', 'steel']) {
+    for (const m of ['bundles', 'weights', 'theory', 'steel']) {
       $(`#panel-${m}`).hidden = m !== mode;
     }
     recalc();
@@ -2960,10 +3078,116 @@ details.fold[open] > summary::after { content: "−"; }
     }
   }
 
+  // ---- Mode 4: 理论重量算实际重量 ----
+  function renderThChips() {
+    const row = $('#th-quick-row');
+    row.replaceChildren(el('span', state.thUnit === 'ton' ? '快填(吨)' : '快填(kg)', 'quick-label'));
+    const list = state.thUnit === 'ton'
+      ? [['50', '50'], ['100', '100'], ['150', '150'], ['200', '200']]
+      : [['5万', '50000'], ['10万', '100000'], ['15万', '150000'], ['20万', '200000']];
+    for (const [lb, val] of list) {
+      const b = el('button', lb, 'q-chip');
+      b.type = 'button';
+      b.addEventListener('click', () => { $('#th-weight').value = val; recalc(); });
+      row.append(b);
+    }
+  }
+
+  function setThUnit(unit) {
+    if (state.thUnit === unit) return;
+    const inp = $('#th-weight');
+    const raw = inp.value.trim().replace(/,/g, '');
+    if (/^\d+(?:\.\d+)?$/.test(raw) && Number(raw) > 0) {
+      const n = Number(raw);
+      inp.value = unit === 'ton' ? trimDec((n / 1000).toFixed(4)) : trimDec((n * 1000).toFixed(2));
+    }
+    state.thUnit = unit;
+    for (const b of $$('[data-thunit]')) b.setAttribute('aria-pressed', String(b.dataset.thunit === unit));
+    $('#th-weight-unit').textContent = unit === 'ton' ? '吨' : 'kg';
+    inp.placeholder = unit === 'ton' ? '如 100' : '如 100000';
+    renderThChips();
+    recalc();
+  }
+
+  function calcTheoryMode() {
+    const rawW = $('#th-weight').value.trim();
+    const clean = rawW.replace(/,/g, '');
+    $('#th-weight-conv').textContent = /^\d+(?:\.\d+)?$/.test(clean) && Number(clean) > 0
+      ? (state.thUnit === 'ton' ? `≈${C.fmtGroup(Math.round(Number(clean) * 1000))}kg` : `≈${(Number(clean) / 1000).toFixed(3)}吨`)
+      : '';
+
+    const afStd = C.ACTUAL_FACTOR_STR[state.spec];
+    if (!rawW) {
+      renderIdleHero(
+        `Φ${state.spec} · 理论算实际`,
+        '输入理论总重量，按本规格实重系数换算实际重量（按地磅 2kg 自动取双数）。',
+        `实际重量 = 理论总重 × ${afStd}（2kg 分度双数）`
+      );
+      return;
+    }
+
+    try {
+      const r = C.calcActualFromTheory({
+        spec: state.spec,
+        weight: rawW,
+        unit: state.thUnit,
+        customActualFactor: state.thAFactorCustom ? $('#th-afactor').value : ''
+      });
+
+      const hero = $('#hero-panel');
+      hero.replaceChildren();
+
+      const head = el('div', undefined, 'hero-head');
+      head.append(
+        el('span', `Φ${r.spec} · 理论算实际（2kg双数）`, 'hero-kicker'),
+        el('span', `实重 ×${r.actualFactorStr}`, 'hero-tag ok')
+      );
+      hero.append(head);
+
+      const dual = el('div', undefined, 'dual-hero');
+      const t1 = el('div', undefined, 'dual-tile');
+      t1.append(
+        el('span', '理论总重', 'dt-label'),
+        el('span', `${r.theoryTonText} 吨`, 'dt-val'),
+        el('span', `${r.theoryKgText} kg`, 'dt-sub')
+      );
+      const t2 = el('div', undefined, 'dual-tile actual-tile');
+      t2.append(
+        el('span', `实际重量（×${r.actualFactorStr}）`, 'dt-label'),
+        el('span', `${r.actualTonText} 吨`, 'dt-val'),
+        el('span', `${r.actualKgText} kg`, 'dt-sub')
+      );
+      dual.append(t1, t2);
+      hero.append(dual);
+
+      hero.append(el('div', r.formulaText, 'trace-box'));
+      hero.append(buildHeroActions({ disabled: false }));
+
+      latestSnapshot = {
+        modeTag: '理论算实际',
+        title: `Φ${r.spec}（理论 ${r.theoryTonText}吨）`,
+        resultText: `${r.actualTonText} 吨`,
+        lines: [
+          r.formulaText,
+          `理论总重：${r.theoryTonText} 吨`,
+          `实际重量（2kg双数）：${r.actualTonText} 吨（${r.actualKgText} kg）`
+        ],
+        shareText: [
+          `【理论算实际】Φ${r.spec}（系数 ×${r.actualFactorStr}）`,
+          `理论总重：${r.theoryTonText} 吨`,
+          `实际重量：${r.actualTonText} 吨（${r.actualKgText} kg）`
+        ].join('\n')
+      };
+    } catch (err) {
+      renderErrHero('理论算实际', err.message);
+    }
+  }
+
   function recalc() {
     updateFoldTags();
     if (state.mode === 'bundles') calcBundlesMode();
     else if (state.mode === 'weights') calcWeightsMode();
+    else if (state.mode === 'theory') calcTheoryMode();
     else calcSteelMode();
   }
 
@@ -2986,6 +3210,9 @@ details.fold[open] > summary::after { content: "−"; }
       $('#wt-custom-rows').replaceChildren();
       relabelWtCustom();
       state.wtAFactorCustom = state.wtNineKgCustom = state.wtTwelveKgCustom = false;
+    } else if (state.mode === 'theory') {
+      $('#th-weight').value = '';
+      state.thAFactorCustom = false;
     } else {
       $('#st-rows').replaceChildren();
       addStRow(false);
@@ -3148,6 +3375,16 @@ details.fold[open] > summary::after { content: "−"; }
     });
     $('#st-afactor-reset').addEventListener('click', () => { state.stAFactorCustom = false; syncDefaults(); recalc(); });
 
+    // Mode 4 (理论算实际)
+    for (const b of $$('[data-thunit]')) b.addEventListener('click', () => setThUnit(b.dataset.thunit));
+    $('#th-weight').addEventListener('input', recalc);
+    $('#th-afactor').addEventListener('input', () => {
+      state.thAFactorCustom = $('#th-afactor').value.trim() !== C.ACTUAL_FACTOR_STR[state.spec];
+      $('#th-afactor-reset').hidden = !state.thAFactorCustom;
+      recalc();
+    });
+    $('#th-afactor-reset').addEventListener('click', () => { state.thAFactorCustom = false; syncDefaults(); recalc(); });
+
     // Sheets
     $('#open-ref-btn').addEventListener('click', () => { renderRefTable(); $('#ref-sheet').hidden = false; });
     $('#open-ledger-btn').addEventListener('click', () => { renderLedger(); $('#ledger-sheet').hidden = false; });
@@ -3161,6 +3398,7 @@ details.fold[open] > summary::after { content: "−"; }
     buildSpecGrid();
     renderSpecMeta();
     renderBwChips();
+    renderThChips();
     renderStChips();
     addStRow(false);
     syncDefaults();

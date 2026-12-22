@@ -94,7 +94,7 @@
   // ---- App State ----
   const state = {
     spec: '12',
-    mode: 'bundles',    // 'bundles' | 'weights' | 'steel'
+    mode: 'bundles',    // 'bundles' | 'weights' | 'theory' | 'steel'
     bwUnit: 'kg',
     bwLen: 'twelve',
     bwBundleCustom: false,
@@ -102,6 +102,8 @@
     wtAFactorCustom: false,
     wtNineKgCustom: false,
     wtTwelveKgCustom: false,
+    thUnit: 'ton',
+    thAFactorCustom: false,
     stUnit: 'kg',
     stLen: 'twelve',
     stBundleCustom: false,
@@ -165,6 +167,8 @@
     if (!state.stBFactorCustom) { $('#st-bfactor').value = bf; $('#st-bfactor-reset').hidden = true; }
     if (!state.stAFactorCustom) { $('#st-afactor').value = af; $('#st-afactor-reset').hidden = true; }
 
+    if (!state.thAFactorCustom) { $('#th-afactor').value = af; $('#th-afactor-reset').hidden = true; }
+
     updateFoldTags();
   }
 
@@ -174,6 +178,9 @@
       : '标准';
     $('#wt-override-tag').textContent = state.wtAFactorCustom || state.wtNineKgCustom || state.wtTwelveKgCustom
       ? `已调 ×${$('#wt-afactor').value}`
+      : '标准';
+    $('#th-override-tag').textContent = state.thAFactorCustom
+      ? `已调 ×${$('#th-afactor').value}`
       : '标准';
     $('#st-override-tag').textContent = state.stBundleCustom || state.stBFactorCustom || state.stAFactorCustom
       ? `已调 ×${$('#st-bfactor').value} / ×${$('#st-afactor').value}`
@@ -186,6 +193,7 @@
     for (const b of $$('.spec-btn')) b.setAttribute('aria-pressed', String(b.dataset.spec === spec));
     state.bwBundleCustom = state.bwFactorCustom = false;
     state.wtAFactorCustom = state.wtNineKgCustom = state.wtTwelveKgCustom = false;
+    state.thAFactorCustom = false;
     state.stBundleCustom = state.stBFactorCustom = state.stAFactorCustom = false;
     renderSpecMeta();
     syncDefaults();
@@ -198,7 +206,7 @@
     for (const btn of $$('[data-mode]')) {
       btn.setAttribute('aria-selected', String(btn.dataset.mode === mode));
     }
-    for (const m of ['bundles', 'weights', 'steel']) {
+    for (const m of ['bundles', 'weights', 'theory', 'steel']) {
       $(`#panel-${m}`).hidden = m !== mode;
     }
     recalc();
@@ -900,10 +908,116 @@
     }
   }
 
+  // ---- Mode 4: 理论重量算实际重量 ----
+  function renderThChips() {
+    const row = $('#th-quick-row');
+    row.replaceChildren(el('span', state.thUnit === 'ton' ? '快填(吨)' : '快填(kg)', 'quick-label'));
+    const list = state.thUnit === 'ton'
+      ? [['50', '50'], ['100', '100'], ['150', '150'], ['200', '200']]
+      : [['5万', '50000'], ['10万', '100000'], ['15万', '150000'], ['20万', '200000']];
+    for (const [lb, val] of list) {
+      const b = el('button', lb, 'q-chip');
+      b.type = 'button';
+      b.addEventListener('click', () => { $('#th-weight').value = val; recalc(); });
+      row.append(b);
+    }
+  }
+
+  function setThUnit(unit) {
+    if (state.thUnit === unit) return;
+    const inp = $('#th-weight');
+    const raw = inp.value.trim().replace(/,/g, '');
+    if (/^\d+(?:\.\d+)?$/.test(raw) && Number(raw) > 0) {
+      const n = Number(raw);
+      inp.value = unit === 'ton' ? trimDec((n / 1000).toFixed(4)) : trimDec((n * 1000).toFixed(2));
+    }
+    state.thUnit = unit;
+    for (const b of $$('[data-thunit]')) b.setAttribute('aria-pressed', String(b.dataset.thunit === unit));
+    $('#th-weight-unit').textContent = unit === 'ton' ? '吨' : 'kg';
+    inp.placeholder = unit === 'ton' ? '如 100' : '如 100000';
+    renderThChips();
+    recalc();
+  }
+
+  function calcTheoryMode() {
+    const rawW = $('#th-weight').value.trim();
+    const clean = rawW.replace(/,/g, '');
+    $('#th-weight-conv').textContent = /^\d+(?:\.\d+)?$/.test(clean) && Number(clean) > 0
+      ? (state.thUnit === 'ton' ? `≈${C.fmtGroup(Math.round(Number(clean) * 1000))}kg` : `≈${(Number(clean) / 1000).toFixed(3)}吨`)
+      : '';
+
+    const afStd = C.ACTUAL_FACTOR_STR[state.spec];
+    if (!rawW) {
+      renderIdleHero(
+        `Φ${state.spec} · 理论算实际`,
+        '输入理论总重量，按本规格实重系数换算实际重量（按地磅 2kg 自动取双数）。',
+        `实际重量 = 理论总重 × ${afStd}（2kg 分度双数）`
+      );
+      return;
+    }
+
+    try {
+      const r = C.calcActualFromTheory({
+        spec: state.spec,
+        weight: rawW,
+        unit: state.thUnit,
+        customActualFactor: state.thAFactorCustom ? $('#th-afactor').value : ''
+      });
+
+      const hero = $('#hero-panel');
+      hero.replaceChildren();
+
+      const head = el('div', undefined, 'hero-head');
+      head.append(
+        el('span', `Φ${r.spec} · 理论算实际（2kg双数）`, 'hero-kicker'),
+        el('span', `实重 ×${r.actualFactorStr}`, 'hero-tag ok')
+      );
+      hero.append(head);
+
+      const dual = el('div', undefined, 'dual-hero');
+      const t1 = el('div', undefined, 'dual-tile');
+      t1.append(
+        el('span', '理论总重', 'dt-label'),
+        el('span', `${r.theoryTonText} 吨`, 'dt-val'),
+        el('span', `${r.theoryKgText} kg`, 'dt-sub')
+      );
+      const t2 = el('div', undefined, 'dual-tile actual-tile');
+      t2.append(
+        el('span', `实际重量（×${r.actualFactorStr}）`, 'dt-label'),
+        el('span', `${r.actualTonText} 吨`, 'dt-val'),
+        el('span', `${r.actualKgText} kg`, 'dt-sub')
+      );
+      dual.append(t1, t2);
+      hero.append(dual);
+
+      hero.append(el('div', r.formulaText, 'trace-box'));
+      hero.append(buildHeroActions({ disabled: false }));
+
+      latestSnapshot = {
+        modeTag: '理论算实际',
+        title: `Φ${r.spec}（理论 ${r.theoryTonText}吨）`,
+        resultText: `${r.actualTonText} 吨`,
+        lines: [
+          r.formulaText,
+          `理论总重：${r.theoryTonText} 吨`,
+          `实际重量（2kg双数）：${r.actualTonText} 吨（${r.actualKgText} kg）`
+        ],
+        shareText: [
+          `【理论算实际】Φ${r.spec}（系数 ×${r.actualFactorStr}）`,
+          `理论总重：${r.theoryTonText} 吨`,
+          `实际重量：${r.actualTonText} 吨（${r.actualKgText} kg）`
+        ].join('\n')
+      };
+    } catch (err) {
+      renderErrHero('理论算实际', err.message);
+    }
+  }
+
   function recalc() {
     updateFoldTags();
     if (state.mode === 'bundles') calcBundlesMode();
     else if (state.mode === 'weights') calcWeightsMode();
+    else if (state.mode === 'theory') calcTheoryMode();
     else calcSteelMode();
   }
 
@@ -926,6 +1040,9 @@
       $('#wt-custom-rows').replaceChildren();
       relabelWtCustom();
       state.wtAFactorCustom = state.wtNineKgCustom = state.wtTwelveKgCustom = false;
+    } else if (state.mode === 'theory') {
+      $('#th-weight').value = '';
+      state.thAFactorCustom = false;
     } else {
       $('#st-rows').replaceChildren();
       addStRow(false);
@@ -1088,6 +1205,16 @@
     });
     $('#st-afactor-reset').addEventListener('click', () => { state.stAFactorCustom = false; syncDefaults(); recalc(); });
 
+    // Mode 4 (理论算实际)
+    for (const b of $$('[data-thunit]')) b.addEventListener('click', () => setThUnit(b.dataset.thunit));
+    $('#th-weight').addEventListener('input', recalc);
+    $('#th-afactor').addEventListener('input', () => {
+      state.thAFactorCustom = $('#th-afactor').value.trim() !== C.ACTUAL_FACTOR_STR[state.spec];
+      $('#th-afactor-reset').hidden = !state.thAFactorCustom;
+      recalc();
+    });
+    $('#th-afactor-reset').addEventListener('click', () => { state.thAFactorCustom = false; syncDefaults(); recalc(); });
+
     // Sheets
     $('#open-ref-btn').addEventListener('click', () => { renderRefTable(); $('#ref-sheet').hidden = false; });
     $('#open-ledger-btn').addEventListener('click', () => { renderLedger(); $('#ledger-sheet').hidden = false; });
@@ -1101,6 +1228,7 @@
     buildSpecGrid();
     renderSpecMeta();
     renderBwChips();
+    renderThChips();
     renderStChips();
     addStRow(false);
     syncDefaults();

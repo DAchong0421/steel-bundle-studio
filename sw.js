@@ -1,4 +1,4 @@
-const CACHE_NAME = 'steel-bundle-studio-v11';
+const CACHE_NAME = 'steel-bundle-studio-v12';
 const ASSETS = [
   './',
   './index.html',
