@@ -276,12 +276,12 @@
     for (const g of sum.groups) {
       if (g.count === 1) {
         const it = g.items[0];
-        lines.push(`序号 ${g.seq}（Φ${it.spec} ${it.lengthLabel}）：${g.bundles} 包`);
+        lines.push(`序号 ${g.seq}（Φ${it.spec} ${it.lengthLabel} · ${it.inputKgText || C.fmtGroup(it.inputWeightKg)}kg）：${g.bundles} 包｜理论 ${g.theoryTonText} 吨｜实际 ${g.actualTonText} 吨`);
       } else {
-        lines.push(`序号 ${g.seq}：共 ${g.bundles} 包（${g.items.map(i => `${i.roundBundles}包`).join('+')}）`);
+        lines.push(`序号 ${g.seq}：共 ${g.bundles} 包（${g.items.map(i => `${i.roundBundles}包`).join('+')}）｜理论 ${g.theoryTonText} 吨｜实际 ${g.actualTonText} 吨`);
       }
     }
-    lines.push(`合计：${sum.totalBundles} 包｜理论 ${sum.totalTheoryTonText} 吨｜实际 ${sum.totalActualTonText} 吨`);
+    lines.push(`总和：输入 ${sum.totalInputTonText} 吨（${sum.totalInputKgText}kg）｜共 ${sum.totalBundles} 包｜理论 ${sum.totalTheoryTonText} 吨｜实际 ${sum.totalActualTonText} 吨`);
     return lines.join('\n');
   }
 
@@ -292,16 +292,9 @@
     body.replaceChildren();
 
     if (sum.entryCount === 0) {
-      body.append(el('p', '输入序号和重量后点「计入序号汇总」，自动逐条记录并汇总总包数（如 66:40包、67:39包、68:42包 → 共 121 包）。', 'seq-empty'));
+      body.append(el('p', '输入序号和重量后点「计入序号汇总」，自动逐条列出包数、理论重量与实际重量，并在底部汇总总和。', 'seq-empty'));
       return;
     }
-
-    const totals = el('div', undefined, 'seq-totals');
-    const d1 = el('div'); d1.append(el('span', '总包数'), el('strong', `${sum.totalBundles} 包`, 't-b'));
-    const d2 = el('div'); d2.append(el('span', '理论重量'), el('strong', `${sum.totalTheoryTonText} 吨`));
-    const d3 = el('div'); d3.append(el('span', '实际重量'), el('strong', `${sum.totalActualTonText} 吨`, 't-a'));
-    totals.append(d1, d2, d3);
-    body.append(totals);
 
     const listWrap = el('div', undefined, 'seq-list');
     for (const g of sum.groups) {
@@ -313,7 +306,7 @@
         const it = g.items[0];
         left.append(el('span', `Φ${it.spec} ${it.lengthLabel} · ${it.inputKgText || C.fmtGroup(it.inputWeightKg)}kg`, 'seq-info'));
       } else {
-        left.append(el('span', `${g.count}笔合并 · 实际 ${g.actualTonText}吨`, 'seq-info'));
+        left.append(el('span', `${g.count}笔合并 · ${g.inputKgText}kg`, 'seq-info'));
       }
       const right = el('div', undefined, 'seq-right');
       right.append(el('span', `${g.bundles} 包`, 'seq-val'));
@@ -326,11 +319,20 @@
       head.append(left, right);
       box.append(head);
 
+      // 每条序号的理论重量与实际重量
+      const wBar = el('div', undefined, 'seq-item-weights');
+      const wTh = el('span');
+      wTh.append('理论 ', el('strong', `${g.theoryTonText} 吨`));
+      const wAc = el('span');
+      wAc.append('实际 ', el('strong', `${g.actualTonText} 吨`, 'w-actual'));
+      wBar.append(wTh, wAc);
+      box.append(wBar);
+
       if (g.count > 1) {
         const subs = el('div', undefined, 'seq-subs');
         g.items.forEach((it, idx) => {
           const line = el('div', undefined, 'seq-sub-line');
-          line.append(el('span', `第${idx + 1}笔：Φ${it.spec} ${it.lengthLabel} → ${it.roundBundles} 包`));
+          line.append(el('span', `第${idx + 1}笔：Φ${it.spec} ${it.lengthLabel} → ${it.roundBundles}包（理 ${it.theoryTonText}t / 实 ${it.actualTonText}t）`));
           const del = el('button', '删', 'btn-del');
           del.type = 'button';
           del.addEventListener('click', () => writeSeq(readSeq().filter(x => x.id !== it.id)));
@@ -342,6 +344,25 @@
       listWrap.append(box);
     }
     body.append(listWrap);
+
+    // 底部醒目总和栏（紧接在所有序号下方）
+    const footer = el('div', undefined, 'seq-footer-total');
+    const fHead = el('div', undefined, 'seq-footer-head');
+    const fLeft = el('div', undefined, 'seq-footer-left');
+    fLeft.append(
+      el('span', '总和', 'seq-footer-badge'),
+      el('span', `${sum.seqCount}个序号 · 输入 ${sum.totalInputTonText} 吨（${sum.totalInputKgText}kg）`, 'seq-footer-meta')
+    );
+    fHead.append(fLeft, el('span', `${sum.totalBundles} 包`, 'seq-footer-bundles'));
+
+    const fWeights = el('div', undefined, 'seq-footer-weights');
+    const fw1 = el('div');
+    fw1.append(el('span', '理论总重'), el('strong', `${sum.totalTheoryTonText} 吨`));
+    const fw2 = el('div');
+    fw2.append(el('span', '实际总重'), el('strong', `${sum.totalActualTonText} 吨`, 'w-actual-bright'));
+    fWeights.append(fw1, fw2);
+    footer.append(fHead, fWeights);
+    body.append(footer);
 
     const acts = el('div', undefined, 'seq-actions');
     const go = el('button', `总包数（${sum.totalBundles} 包）带入「包数算重量」`, 'btn-seq-go');
@@ -374,11 +395,11 @@
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         time: nowStr(),
         modeTag: '序号汇总',
-        title: `${sum.seqCount}个序号汇总`,
-        resultText: `${sum.totalBundles} 包`,
+        title: `${sum.seqCount}个序号总和`,
+        resultText: `${sum.totalBundles} 包 / ${sum.totalActualTonText} 吨`,
         lines: [
-          ...sum.groups.map(g => `序号 ${g.seq}：${g.bundles} 包（理论 ${g.theoryTonText}吨 / 实际 ${g.actualTonText}吨）`),
-          `总计：${sum.totalBundles} 包｜理论 ${sum.totalTheoryTonText} 吨｜实际 ${sum.totalActualTonText} 吨`
+          ...sum.groups.map(g => `序号 ${g.seq}：${g.bundles} 包｜理论 ${g.theoryTonText} 吨｜实际 ${g.actualTonText} 吨`),
+          `总和：输入 ${sum.totalInputTonText} 吨｜共 ${sum.totalBundles} 包｜理论 ${sum.totalTheoryTonText} 吨｜实际 ${sum.totalActualTonText} 吨`
         ],
         shareText: buildSeqShare(sum)
       });

@@ -280,6 +280,7 @@
       entryCount: list.length,
       seqCount: groups.length,
       totalBundles,
+      totalInputKgText: fmtKg(totalInputKg),
       totalInputTonText: fmtTon(totalInputKg),
       totalTheoryTonText: fmtTon(totalTheoryKg),
       totalActualTonText: fmtTon(totalActualKg),
@@ -288,6 +289,7 @@
         bundles: g.bundles,
         count: g.items.length,
         inputKgText: fmtKg(g.inputKg),
+        inputTonText: fmtTon(g.inputKg),
         theoryTonText: fmtTon(g.theoryKg),
         actualTonText: fmtTon(g.actualKg),
         items: g.items
